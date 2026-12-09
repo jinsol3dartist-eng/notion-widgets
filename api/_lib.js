@@ -51,8 +51,8 @@ class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
 
-function makeClient(token, dbId, fetchImpl = fetch) {
-  async function call(method, path, body) {
+function makeCall(token, fetchImpl = fetch) {
+  return async function call(method, path, body) {
     const r = await fetchImpl(NOTION + path, {
       method,
       headers: {
@@ -65,7 +65,11 @@ function makeClient(token, dbId, fetchImpl = fetch) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, data.message || `Notion ${r.status}`);
     return data;
-  }
+  };
+}
+
+function makeClient(token, dbId, fetchImpl = fetch) {
+  const call = makeCall(token, fetchImpl);
   const schema = () => call('GET', `/databases/${dbId}`);
   async function pagesBetween(from, to) {
     const out = [];
@@ -121,4 +125,4 @@ function makeClient(token, dbId, fetchImpl = fetch) {
   return { getWeek, setCheck, addHabit };
 }
 
-module.exports = { weekDates, habitNames, buildWeek, makeClient, HttpError, DATE_PROP };
+module.exports = { weekDates, habitNames, buildWeek, makeClient, makeCall, HttpError, DATE_PROP, DATE_RE };
