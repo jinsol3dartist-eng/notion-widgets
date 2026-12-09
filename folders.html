@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOLDERS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* ── 폴더 그리드 ── */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+  .folder{border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:center;padding:8px 6px 9px;border-radius:14px;min-width:0;transition:background .15s,transform .15s}
+  .folder:hover{background:var(--wash)}
+  .folder:active{transform:scale(.97)}
+  .folder:focus-visible{outline:2px solid var(--berry);outline-offset:1px}
+  .fic{position:relative;width:74px;height:56px;margin:2px auto 7px;--fb:#D9A3A1;--ff:#ECC4C3}
+  .fic .bk{position:absolute;left:0;right:0;top:8px;bottom:0;border-radius:4px 10px 10px 10px;background:var(--fb)}
+  .fic .bk::before{content:"";position:absolute;top:-7px;left:0;width:46%;height:10px;border-radius:6px 8px 0 0;background:var(--fb)}
+  .fic .paper{position:absolute;left:9px;right:9px;bottom:14px;border-radius:3px 3px 0 0;background:#fff;box-shadow:0 0 0 1px rgba(87,85,39,.06);height:22px;transition:height .6s}
+  .fic .paper::after{content:"";position:absolute;left:6px;right:12px;top:6px;height:2px;border-radius:2px;background:#EEE6DF;box-shadow:0 5px 0 #EEE6DF}
+  .fic .fr{position:absolute;left:0;right:0;bottom:0;height:35px;border-radius:8px;background:var(--ff);box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+  .fic .emo{position:absolute;left:7px;bottom:6px;font-size:17px;line-height:1}
+  .fic .emo img{width:18px;height:18px;object-fit:contain;display:block}
+  .fic .cnt{position:absolute;right:7px;bottom:6px;font:700 10px "IBM Plex Mono",monospace;color:rgba(255,255,255,.96)}
+  .k-3D .fic{--fb:#D9A3A1;--ff:#ECC4C3}
+  .k-영상 .fic{--fb:#A8706E;--ff:#C99492}
+  .k-기획 .fic{--fb:#C2B6A9;--ff:#DDD3C9}
+  .k-개발 .fic{--fb:#B7B086;--ff:#D8D2B5}
+  .folder .nm{font-size:12.5px;line-height:1.3;height:2.6em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all}
+  .row{display:flex;align-items:center;gap:5px;margin-top:3px}
+  .track{flex:1;height:5px;background:#F3ECE6;border-radius:99px;overflow:hidden}
+  .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--berry),var(--usu));transition:width .5s}
+  .k-개발 .fill{background:linear-gradient(90deg,#D8D2B5,var(--meadow))}
+  .k-기획 .fill{background:linear-gradient(90deg,var(--fog),#A99A8C)}
+  .pc{font:600 10px "IBM Plex Mono",monospace;color:var(--usu);min-width:28px;text-align:right}
+  .k-개발 .pc{color:var(--meadow)} .k-기획 .pc{color:#8F7F72}
+
+  /* ── 폴더 안 ── */
+  .detail[hidden],.grid[hidden]{display:none}
+  .dhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .back{border:1px solid var(--line);background:#fff;border-radius:999px;height:26px;padding:0 10px;cursor:pointer;color:var(--sub);font:500 11px "IBM Plex Mono",monospace;flex-shrink:0}
+  .back:hover{background:var(--wash)}
+  .dhead .fic{width:40px;height:30px;margin:0;flex-shrink:0}
+  .dhead .fic .bk{top:5px;border-radius:3px 6px 6px 6px} .dhead .fic .bk::before{top:-4px;height:6px}
+  .dhead .fic .fr{height:19px;border-radius:5px} .dhead .fic .paper{left:5px;right:5px;bottom:8px;height:15px!important}
+  .dhead .fic .paper::after{display:none} .dhead .fic .emo{left:4px;bottom:3px;font-size:11px} .dhead .fic .emo img{width:12px;height:12px}
+  .dtitle{flex:1;min-width:0}
+  .dtitle b{display:block;font:700 16px "Gowun Batang",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dtitle span{font:500 9.5px "IBM Plex Mono",monospace;color:var(--sub)}
+  .open{font:500 10px "IBM Plex Mono",monospace;color:var(--usu);text-decoration:none;border:1px solid #F0D3D2;border-radius:999px;padding:3px 9px;flex-shrink:0}
+  .open:hover{background:#FDF6F5}
+  .items{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px}
+  .item{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:8px 11px;background:#fff;transition:background .15s,border-color .15s}
+  .item:hover{background:#FDF8F6;border-color:#EBD6D3}
+  .item .top{display:flex;align-items:baseline;gap:6px}
+  .item .top b{flex:1;min-width:0;font-weight:400;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .go{color:#C9BDB3;font-size:12px}
+  .meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+  .tag{font:500 9px "IBM Plex Mono",monospace;border-radius:999px;padding:1px 7px;background:var(--wash);color:var(--sub)}
+  .tag.dd{background:#F8E3E2;color:#7A4A48}
+  .tag.soon{background:var(--usu);color:#fff}
+  .item.done{opacity:.55}
+  .item .row{margin-top:6px}
+  .sec{font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.12em;color:var(--mute);margin:10px 2px 2px}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/folders</div></div>
+  <div class="body">
+    <div class="title">FOLD—ERS</div>
+    <div class="head"><span class="sub" id="sub">프로젝트 폴더</span><span class="mono" id="count"></span></div>
+    <div class="grid" id="grid"></div>
+    <div class="detail" id="detail" hidden></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, $, ymd, api, status, el } = KIT;
+let FOLDERS = [], OPEN = null;
+const pct = (n) => Math.max(0, Math.min(100, n || 0));
+const DEMO = [
+  { id: 'd1', name: '3D · 블렌더', color: '3D', icon: '🧊', percent: 0, active: 0, projects: [] },
+  { id: 'd2', name: '영상 · AI', color: '영상', icon: '🎞️', percent: 0, active: 0, projects: [] },
+];
+
+// 폴더 아이콘 (크기는 CSS가 정함)
+function folderIcon(f, p){
+  const ic = el('div', 'fic');
+  ic.append(el('i', 'bk'));
+  const paper = el('i', 'paper'); ic.append(paper);
+  ic.append(el('i', 'fr'));
+  if (f.icon) {
+    const e = el('span', 'emo');
+    if (/^https?:/.test(f.icon)) { const im = document.createElement('img'); im.src = f.icon; im.alt = ''; e.append(im); } else e.textContent = f.icon;
+    ic.append(e);
+  }
+  requestAnimationFrame(() => { paper.style.height = (Math.round(p * 0.17) + 20) + 'px'; });
+  return ic;
+}
+function bar(p){
+  const row = el('div', 'row'), tr = el('div', 'track'), f = el('div', 'fill');
+  tr.append(f); row.append(tr, el('span', 'pc', p + '%'));
+  requestAnimationFrame(() => { f.style.width = pct(p) + '%'; });
+  return row;
+}
+
+function drawGrid(){
+  OPEN = null;
+  $('detail').hidden = true; $('grid').hidden = false;
+  $('sub').textContent = '프로젝트 폴더';
+  $('count').textContent = FOLDERS.length ? FOLDERS.length + '개 폴더' : '';
+  const g = $('grid'); g.innerHTML = '';
+  if (!FOLDERS.length) { g.append(el('div', 'empty', '📁 폴더 DB에 폴더를 만들면 여기 떠요')); return; }
+  FOLDERS.forEach(f => {
+    const b = el('button', 'folder k-' + (f.color || '3D'));
+    b.type = 'button';
+    b.title = `${f.name} · 프로젝트 ${f.projects.length}개`;
+    const ic = folderIcon(f, f.percent);
+    ic.append(el('span', 'cnt', String(f.projects.length)));
+    b.append(ic, el('div', 'nm', f.name), bar(f.percent));
+    b.onclick = () => openFolder(f.id);
+    g.append(b);
+  });
+}
+
+const DAY = 86400000;
+function ddTag(deadline){
+  if (!deadline) return null;
+  const n = Math.round((new Date(deadline + 'T00:00:00') - new Date(ymd(new Date()) + 'T00:00:00')) / DAY);
+  const d = new Date(deadline + 'T00:00:00');
+  const t = el('span', 'tag ' + (n >= 0 && n <= 3 ? 'soon' : 'dd'), (n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : 'D+' + -n) + ` · ${d.getMonth() + 1}/${d.getDate()}`);
+  return t;
+}
+function projectRow(p, kind){
+  const a = el('a', 'item k-' + kind + (p.done ? ' done' : ''));
+  if (p.url) { a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; }
+  const top = el('div', 'top'); top.append(el('b', null, p.name || '(이름 없음)'), el('span', 'go', '↗'));
+  const meta = el('div', 'meta');
+  if (p.stage) meta.append(el('span', 'tag', p.stage));
+  const dd = !p.done && ddTag(p.deadline); if (dd) meta.append(dd);
+  meta.append(el('span', 'tag', p.source === 'tasks' ? `할 일 ${p.tasks}개 기준` : '단계로 어림'));
+  a.append(top, meta, bar(p.percent));
+  return a;
+}
+
+function openFolder(id){
+  const f = FOLDERS.find(x => x.id === id); if (!f) return drawGrid();
+  OPEN = id;
+  const kind = f.color || '3D';
+  $('grid').hidden = true;
+  const d = $('detail'); d.hidden = false; d.innerHTML = ''; d.className = 'detail k-' + kind;
+  $('sub').textContent = '폴더 안'; $('count').textContent = '';
+  const head = el('div', 'dhead');
+  const back = el('button', 'back', '‹ 폴더'); back.type = 'button'; back.onclick = drawGrid;
+  const t = el('div', 'dtitle'); t.append(el('b', null, f.name), el('span', null, `프로젝트 ${f.projects.length}개 · 진행 중 ${f.active}개 · 평균 ${f.percent}%`));
+  head.append(back, folderIcon(f, f.percent), t);
+  if (f.url) { const o = el('a', 'open', '노션 ↗'); o.href = f.url; o.target = '_blank'; o.rel = 'noopener'; o.title = '노션에서 폴더 페이지 열기'; head.append(o); }
+  d.append(head);
+  const box = el('div', 'items');
+  const live = f.projects.filter(p => !p.done).sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1);
+  const done = f.projects.filter(p => p.done);
+  if (!f.projects.length) box.append(el('div', 'empty', '아직 이 폴더에 프로젝트가 없어요\n🎬 프로젝트에서 이 폴더를 고르면 여기 들어와요'));
+  live.forEach(p => box.append(projectRow(p, kind)));
+  if (done.length) { box.append(el('div', 'sec', `끝낸 프로젝트 ${done.length}`)); done.forEach(p => box.append(projectRow(p, kind))); }
+  if (box.firstChild && box.firstChild.className === 'empty') box.firstChild.style.whiteSpace = 'pre-line';
+  d.append(box);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && OPEN) drawGrid(); });
+
+async function pull(){
+  if (!KEY) { FOLDERS = DEMO; drawGrid(); return status('my-day.diary/folders', '주소 끝에 #k=비밀문구 를 붙이면 노션 폴더가 보여요'); }
+  status('notion · 불러오는 중…');
+  try {
+    const d = await api('folders', 'GET', null, '폴더·프로젝트 DB');
+    FOLDERS = d.folders || [];
+    if (OPEN && FOLDERS.some(f => f.id === OPEN)) openFolder(OPEN); else drawGrid();
+    status('notion · 폴더 + 프로젝트');
+  } catch(e){ status('notion · 연결 안 됨', e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+pull();
+</script>
+</body>
+</html>
