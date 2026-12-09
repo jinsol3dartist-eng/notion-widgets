@@ -67,6 +67,10 @@
   .btn{font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.06em;border:1px solid var(--fog);background:#fff;color:var(--soldier);border-radius:10px;padding:6px 10px;cursor:pointer;white-space:nowrap}
   .btn:hover{background:var(--berry);border-color:var(--berry)}
   .btn.ghost{color:var(--sub)}
+  .db .del,.db #reset{display:none}
+  .db td.name span{cursor:default}
+  .db td.name span:hover{background:none}
+  .msg{font:500 10px "IBM Plex Mono",monospace;color:var(--usu);margin-top:6px;min-height:12px}
 
   .bar-total{height:6px;background:#F3ECE6;border-radius:99px;overflow:hidden;margin-top:12px}
   .bar-total i{display:block;height:100%;background:linear-gradient(90deg,var(--berry),var(--usu));border-radius:99px;transition:width .3s}
@@ -85,7 +89,7 @@
 </head>
 <body>
 <div class="win">
-  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url">my-habit.diary/weekly</div></div>
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-habit.diary/weekly</div></div>
   <div class="body">
     <div class="title">WEEKLY—HABIT</div>
     <div class="head"><span class="sub">이번 주 습관</span><span class="range" id="range"></span></div>
@@ -99,6 +103,7 @@
       <form class="add" id="addForm"><input id="newHabit" placeholder="+ 습관 추가" maxlength="30"><button class="btn" type="submit">ADD</button></form>
       <button class="btn ghost" id="reset" title="이번 주 체크 지우기">RESET</button>
     </div>
+    <div class="msg" id="msg"></div>
   </div>
 </div>
 
@@ -125,8 +130,50 @@ function load(){
   if (s.week !== wk) { s.week = wk; s.checks = {}; }  // 새 주가 되면 자동 초기화
   return s;
 }
-let state = load();
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+// 주소 끝에 #k=비밀키 가 있으면 노션 하루 기록 DB 모드, 없으면 이 브라우저에만 저장
+const WKEY = new URLSearchParams(location.hash.slice(1)).get('k');
+const DB = !!WKEY;
+const API = '/api/habits';
+if (DB) document.body.classList.add('db');
+
+let state = DB ? { habits: [], week: '', checks: {} } : load();
+function save(){ if (DB) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+const $ = id => document.getElementById(id);
+function status(t, err){ $('url').textContent = t; $('msg').textContent = err || ''; }
+
+async function api(method, body, qs=''){
+  const r = await fetch(API + qs, { method, headers: { 'x-widget-key': WKEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 401 ? '비밀키가 맞지 않아요' : (d.error || '연결 실패'));
+  return d;
+}
+
+const weekDays = () => { const m = monday(); return DAYS.map((_, i) => { const d = new Date(m); d.setDate(m.getDate() + i); return ymd(d); }); };
+
+let loading = false;
+async function pull(){
+  if (!DB || loading) return;
+  loading = true; status('notion · 불러오는 중…');
+  try {
+    const dates = weekDays();
+    const w = await api('GET', null, '?start=' + dates[0]);
+    state = { habits: w.habits.map(n => ({ id: n, name: n })), week: dates[0], checks: {} };
+    for (const h of w.habits) state.checks[h] = dates.map(d => !!w.days[d]?.checks[h]);
+    status('notion · 하루 기록');
+    render();
+  } catch (e) { status('notion · 연결 안 됨', e.message); }
+  finally { loading = false; }
+}
+
+async function toggle(h, i){
+  const a = state.checks[h.id] || Array(7).fill(false);
+  a[i] = !a[i]; state.checks[h.id] = a; save(); render();
+  if (!DB) return;
+  status('notion · 저장 중…');
+  try { await api('POST', { date: weekDays()[i], habit: h.name, value: a[i] }); status('notion · 하루 기록'); }
+  catch (e) { a[i] = !a[i]; render(); status('notion · 저장 안 됨', e.message); }
+}
 
 let todayIdx = 0;
 
@@ -151,8 +198,9 @@ function render(){
     const name = document.createElement('td');
     name.className = 'name';
     const span = document.createElement('span');
-    span.textContent = h.name; span.title = '눌러서 이름 바꾸기';
-    span.onclick = () => rename(name, h);
+    span.textContent = h.name;
+    if (!DB) { span.title = '눌러서 이름 바꾸기'; span.onclick = () => rename(name, h); }
+    else span.title = '이름은 노션 하루 기록 DB에서 바꿔요';
     name.appendChild(span);
     tr.appendChild(name);
     DAYS.forEach((_, i) => {
@@ -163,7 +211,7 @@ function render(){
       b.setAttribute('aria-label', `${h.name} ${DAYS[i]}요일`);
       b.setAttribute('aria-pressed', !!c[i]);
       b.innerHTML = HEART;
-      b.onclick = () => { const a = state.checks[h.id] || Array(7).fill(false); a[i] = !a[i]; state.checks[h.id] = a; save(); render(); };
+      b.onclick = () => toggle(h, i);
       td.appendChild(b); tr.appendChild(td);
     });
     const cnt = document.createElement('td');
@@ -196,16 +244,21 @@ document.getElementById('addForm').onsubmit = e => {
   e.preventDefault();
   const inp = document.getElementById('newHabit'), v = inp.value.trim();
   if (!v) return;
-  state.habits.push({ id: uid(), name: v }); inp.value = ''; save(); render();
+  if (!DB) { state.habits.push({ id: uid(), name: v }); inp.value = ''; save(); render(); return; }
+  status('notion · 습관 추가 중…');
+  api('POST', { action: 'addHabit', name: v })
+    .then(() => { inp.value = ''; loading = false; return pull(); })
+    .catch(e => status('notion · 추가 안 됨', e.message));
 };
 document.getElementById('reset').onclick = () => {
   if (confirm('이번 주 체크를 모두 지울까요?')) { state.checks = {}; save(); render(); }
 };
 // 다른 탭/창에서 바뀌면 반영, 자정 넘어 새 주가 되면 갱신
-window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { state = load(); render(); } });
+window.addEventListener('storage', e => { if (!DB && e.key === KEY) { state = load(); render(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (DB) pull(); else { state = load(); render(); } });
 
 render();
+pull();
 </script>
 </body>
 </html>
