@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEADLINE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px}
+  .card{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:#fff}
+  .dd{flex-shrink:0;min-width:54px;text-align:center;border-radius:9px;padding:5px 4px;font:700 15px "Gowun Batang",serif;background:var(--wash);color:var(--sub)}
+  .info{flex:1;min-width:0}
+  .info b{display:block;font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .info span{font:500 9.5px "IBM Plex Mono",monospace;color:var(--sub)}
+  .src{flex-shrink:0;font:500 9px "IBM Plex Mono",monospace;border-radius:999px;padding:1px 7px;background:var(--wash);color:var(--sub)}
+  .src.p{background:#F8E3E2;color:#7A4A48}
+  .card.u0 .dd{background:var(--usu);color:#fff}          /* 오늘·지남 아님, 3일 안 */
+  .card.u0{border-color:#E7C2C0;background:#FDF6F5}
+  .card.u1 .dd{background:var(--berry);color:#5A3A38}     /* 7일 안 */
+  .card.u2 .dd{background:#ECEAD9;color:#4E4C22}           /* 그 뒤 */
+  .card.past{opacity:.55}
+  .card.past .dd{background:var(--fog);color:#5B5047}
+  .card.today .dd{background:var(--soldier);color:#fff}
+  .tip{font-size:11px;color:var(--mute);margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/deadline</div></div>
+  <div class="body">
+    <div class="title">DEAD—LINE</div>
+    <div class="head"><span class="sub">마감 카운트다운</span><span class="mono" id="count"></span></div>
+    <div class="list" id="list"></div>
+    <div class="tip">🎬 프로젝트의 <b>마감일</b>과 📅 일정 중 <b>작업</b> 종류가 여기 모여요.</div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, $, ymd, api, status, el } = KIT;
+const DAY = 86400000;
+const days = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / DAY);
+
+function render(items, today){
+  const box = $('list'); box.innerHTML = '';
+  const upcoming = items.filter(i => i.date >= today).length;
+  $('count').textContent = upcoming ? `${upcoming}개 남음` : '';
+  if (!items.length) { box.append(el('div', 'empty', '다가오는 마감이 없어요 🌿\n프로젝트에 마감일을 넣으면 여기 떠요')); box.firstChild.style.whiteSpace = 'pre-line'; return; }
+  items.forEach(it => {
+    const n = days(today, it.date);
+    const cls = n < 0 ? 'past' : n === 0 ? 'today' : n <= 3 ? 'u0' : n <= 7 ? 'u1' : 'u2';
+    const c = el('div', 'card ' + cls);
+    const d = new Date(it.date + 'T00:00:00');
+    const info = el('div', 'info');
+    info.append(el('b', null, it.name), el('span', null, `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}` + (it.stage ? ' · ' + it.stage : '') + (n < 0 ? ' · 지났어요' : '')));
+    c.append(el('div', 'dd', n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : 'D+' + -n), info, el('span', 'src' + (it.source === '프로젝트' ? ' p' : ''), it.source));
+    box.append(c);
+  });
+}
+async function pull(){
+  const today = ymd(new Date());
+  if (!KEY) { render([], today); return status('my-day.diary/deadline', '주소 끝에 #k=비밀문구 를 붙이면 노션 마감이 보여요'); }
+  status('notion · 불러오는 중…');
+  try { const d = await api('deadlines?today=' + today, 'GET', null, '프로젝트·일정 DB'); render(d.items, today); status('notion · 프로젝트 + 일정'); }
+  catch(e){ status('notion · 연결 안 됨', e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+pull();
+</script>
+</body>
+</html>

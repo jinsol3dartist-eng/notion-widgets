@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDEA-CHAT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .chat{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px 4px 6px;background:linear-gradient(#FBF7F3,#FFFDFB);border:1px solid var(--line);border-radius:14px}
+  .day{align-self:center;font:500 9.5px "IBM Plex Mono",monospace;color:var(--mute);background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin:4px 0}
+  .row{display:flex;align-items:flex-end;gap:6px;padding:0 6px}
+  .row.me{justify-content:flex-end}
+  .ava{width:30px;height:30px;border-radius:50%;background:#fff url(bunny.png) center 30%/140% no-repeat;border:1px solid var(--line);flex-shrink:0}
+  .bub{max-width:78%;padding:7px 11px;border-radius:14px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bot .bub{background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+  .me .bub{background:var(--berry);color:#4A2F2D;border-bottom-right-radius:4px}
+  .me .bub.wait{opacity:.6}
+  .meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0}
+  .meta .t{font:500 9px "IBM Plex Mono",monospace;color:var(--mute)}
+  .tg{font:500 9px "IBM Plex Mono",monospace;color:var(--usu);background:#fff;border:1px solid #F0D3D2;border-radius:999px;padding:0 6px}
+  .st{font:500 9px "IBM Plex Mono",monospace;color:var(--meadow)}
+  .tags{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 6px}
+  .tag{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;font-size:11.5px;cursor:pointer;color:var(--sub)}
+  .tag[aria-pressed="true"]{background:var(--berry);border-color:var(--usu);color:#4A2F2D}
+  form{display:flex;gap:6px;align-items:flex-end}
+  textarea.field{flex:1;resize:none;height:38px;max-height:96px;line-height:1.4;border-radius:12px}
+  .send{width:38px;height:38px;border-radius:50%;border:0;background:var(--usu);color:#fff;font-size:15px;cursor:pointer;flex-shrink:0}
+  .send:disabled{background:var(--fog);cursor:default}
+  @media (max-width:480px){ .chat{height:260px} .bub{max-width:86%} }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/ideas</div></div>
+  <div class="body">
+    <div class="title">IDEA—CHAT</div>
+    <div class="head"><span class="sub">생각 던지기</span><span class="mono" id="count"></span></div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="tags" id="tags" aria-label="태그"></div>
+    <form id="form">
+      <textarea class="field" id="input" maxlength="500" placeholder="떠오른 생각을 던져요 (Enter 보내기 · Shift+Enter 줄바꿈)" rows="1"></textarea>
+      <button class="send" id="send" aria-label="보내기" disabled>↑</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, $, ymd, api, status, el } = KIT;
+const DB = !!KEY, LKEY = 'ideas-v1';
+const LOCAL_TAGS = ['3D', '영상', '기획', '개발', '일상'];
+const REPLIES = ['받았어요! 아이디어 서랍에 쏙 🍓', '오 좋은데요 ✨', '적어 두면 안 까먹어요', '키워 볼 만한 생각이에요!', '저장했어요. 다음 생각도 던져요', '머릿속이 한결 가벼워졌죠?'];
+let ideas = [], tags = LOCAL_TAGS, picked = new Set();
+
+const hm = (iso) => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const dayLabel = (iso) => { const d = new Date(iso), t = new Date(); const k = ymd(d); if (k === ymd(t)) return '오늘'; t.setDate(t.getDate() - 1); if (k === ymd(t)) return '어제'; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+
+function botRow(text){ const r = el('div', 'row bot'); r.append(el('div', 'ava'), el('div', 'bub', text)); return r; }
+function meRow(i){
+  const r = el('div', 'row me'), m = el('div', 'meta');
+  if (i.status && i.status !== '새 생각') m.append(el('span', 'st', i.status));
+  (i.tags || []).forEach(t => m.append(el('span', 'tg', '#' + t)));
+  m.append(el('span', 't', i.at ? hm(i.at) : '…'));
+  const b = el('div', 'bub' + (i.wait ? ' wait' : ''), i.text);
+  r.append(m, b); return r;
+}
+function render(extraBot){
+  const c = $('chat'); c.innerHTML = '';
+  c.append(botRow('떠오른 생각, 여기 던져요. 제가 💬 아이디어에 모아 둘게요!'));
+  let last = '';
+  ideas.forEach(i => {
+    const k = i.at ? dayLabel(i.at) : '오늘';
+    if (k !== last) { c.append(el('div', 'day', k)); last = k; }
+    c.append(meRow(i));
+  });
+  if (extraBot) c.append(botRow(extraBot));
+  c.scrollTop = c.scrollHeight;
+  $('count').textContent = ideas.length ? `최근 ${ideas.length}개` : '';
+}
+function renderTags(){
+  const box = $('tags'); box.innerHTML = '';
+  tags.forEach(t => {
+    const b = el('button', 'tag', '#' + t); b.type = 'button'; b.setAttribute('aria-pressed', picked.has(t));
+    b.onclick = () => { picked.has(t) ? picked.delete(t) : picked.add(t); renderTags(); };
+    box.append(b);
+  });
+}
+
+async function pull(){
+  if (!DB) { try { ideas = JSON.parse(localStorage.getItem(LKEY)) || []; } catch(e) { ideas = []; } render(); return; }
+  status('notion · 불러오는 중…');
+  try { const d = await api('ideas', 'GET', null, '아이디어 DB'); ideas = d.ideas; tags = d.tags.length ? d.tags : LOCAL_TAGS; renderTags(); render(); status('notion · 아이디어'); }
+  catch(e){ status('notion · 연결 안 됨', e.message); render(); }
+}
+
+async function send(){
+  const text = $('input').value.trim(); if (!text) return;
+  const item = { text, tags: [...picked], status: '새 생각', at: new Date().toISOString(), wait: DB };
+  ideas.push(item); $('input').value = ''; picked.clear(); renderTags(); grow(); $('send').disabled = true;
+  render();
+  const reply = REPLIES[Math.floor(Math.random() * REPLIES.length)];
+  if (!DB) { delete item.wait; localStorage.setItem(LKEY, JSON.stringify(ideas.slice(-50))); setTimeout(() => render(reply), 350); return; }
+  try { const saved = await api('ideas', 'POST', { text, tags: item.tags }, '아이디어 DB'); Object.assign(item, saved); delete item.wait; render(reply); status('notion · 아이디어'); }
+  catch(e){ ideas = ideas.filter(x => x !== item); $('input').value = text; render(); status('notion · 저장 실패', e.message); }
+}
+function grow(){ const t = $('input'); t.style.height = '38px'; t.style.height = Math.min(t.scrollHeight, 96) + 'px'; $('send').disabled = !t.value.trim(); }
+$('input').addEventListener('input', grow);
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$('form').onsubmit = e => { e.preventDefault(); send(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+renderTags(); pull();
+</script>
+</body>
+</html>

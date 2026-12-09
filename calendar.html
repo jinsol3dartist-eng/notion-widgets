@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CALENDAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .wk,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .wk span{font:500 9.5px "IBM Plex Mono",monospace;color:var(--sub);text-align:center;padding-bottom:2px}
+  .wk span:first-child{color:var(--usu)}
+  .cell{position:relative;min-height:74px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px 5px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+  .cell:hover{border-color:var(--berry)}
+  .cell.out{background:transparent;border-style:dashed;opacity:.45}
+  .cell.today{box-shadow:inset 0 0 0 1.5px var(--usu)}
+  .cell.sel{background:#FBF0EF;border-color:var(--berry)}
+  .cell .n{display:flex;align-items:center;gap:4px;font:500 10.5px "IBM Plex Mono",monospace;color:var(--ink)}
+  .cell.sun .n{color:var(--usu)}
+  .mood{width:9px;height:9px;border-radius:50%;margin-left:auto;flex-shrink:0}
+  .line{position:absolute;right:4px;bottom:3px;font-size:9px;color:var(--mute)}
+  .ev{font-size:10.5px;line-height:1.25;border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .more{font:500 9px "IBM Plex Mono",monospace;color:var(--sub)}
+  .k-약속{background:#F8E3E2;color:#7A4A48} .k-작업{background:#ECEAD9;color:#4E4C22} .k-개인{background:#F1ECE6;color:#6A5E54} .k-{background:var(--wash);color:var(--sub)}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;color:var(--sub);align-items:center}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:middle}
+
+  .detail{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 12px}
+  .detail h4{font:700 14px "Gowun Batang",serif;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .detail h4 .mono{margin-left:auto}
+  .rv{background:var(--wash);border-radius:10px;padding:8px 10px;font:14px "Gowun Batang",serif;margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+  .rv .pill{flex-shrink:0}
+  .rv.none{color:var(--mute);font:12px "Gowun Dodum",sans-serif}
+  .list{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+  .item{display:flex;gap:8px;align-items:center;font-size:13px}
+  .item .ev{font-size:10px;flex-shrink:0}
+  .item .tm{font:500 10px "IBM Plex Mono",monospace;color:var(--sub);margin-left:auto}
+  form{display:flex;gap:6px;flex-wrap:wrap}
+  form .field:first-child{flex:1 1 140px}
+  @media (max-width:480px){
+    .cell{min-height:46px;padding:3px}
+    .cell .ev{font-size:0;height:4px;padding:0;border-radius:2px}
+    .line,.more{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/calendar</div></div>
+  <div class="body">
+    <div class="title">CALENDAR</div>
+    <div class="head">
+      <span class="sub">일정 · 하루 회고</span>
+      <div class="nav"><button id="prev" aria-label="이전 달">‹</button><b id="ym"></b><button id="next" aria-label="다음 달">›</button><button id="today" style="width:auto;padding:0 9px;font:500 9.5px 'IBM Plex Mono',monospace">오늘</button></div>
+    </div>
+    <div class="wk"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend" id="legend"></div>
+    <div class="detail" id="detail">
+      <h4><span id="dTitle"></span><span class="mono" id="dCount"></span></h4>
+      <div id="dReview"></div>
+      <div class="list" id="dList"></div>
+      <form id="addForm">
+        <input class="field" id="evName" maxlength="100" placeholder="+ 이 날 일정 추가">
+        <select class="field" id="evKind"></select>
+        <button class="btn">ADD</button>
+      </form>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, $, ymd, ym, api, status, el } = KIT;
+const MOOD_COLOR = { '좋음': '#928E5E', '보통': '#DDD3C9', '피곤': '#A99A8C', '설렘': '#ECC4C3', '우울': '#575527' };
+let cur = new Date(); cur.setDate(1);
+let sel = ymd(new Date());
+let data = { events: [], days: {}, kinds: ['약속', '작업', '개인'] };
+
+// 하루에 걸친 일정 목록(기간 일정은 사이 날짜마다)
+function eventsOn(d){ return data.events.filter(e => e.start <= d && (e.end || e.start) >= d).sort((a, b) => (a.time || '') .localeCompare(b.time || '')); }
+
+function render(){
+  $('ym').textContent = `${cur.getFullYear()}.${String(cur.getMonth() + 1).padStart(2, '0')}`;
+  const grid = $('grid'); grid.innerHTML = '';
+  const first = new Date(cur), start = new Date(first); start.setDate(1 - first.getDay());
+  const weeks = Math.ceil((first.getDay() + new Date(cur.getFullYear(), cur.getMonth() + 1, 0).getDate()) / 7);
+  const todayK = ymd(new Date());
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = ymd(d), inMonth = d.getMonth() === cur.getMonth();
+    const c = el('button', 'cell' + (inMonth ? '' : ' out') + (k === todayK ? ' today' : '') + (k === sel ? ' sel' : '') + (d.getDay() === 0 ? ' sun' : ''));
+    c.type = 'button'; c.setAttribute('aria-label', `${d.getMonth() + 1}월 ${d.getDate()}일`);
+    const n = el('span', 'n', d.getDate());
+    const day = inMonth && data.days[k];
+    if (day?.mood) { const m = el('i', 'mood'); m.style.background = MOOD_COLOR[day.mood] || 'var(--fog)'; m.title = day.mood; n.append(m); }
+    c.append(n);
+    if (inMonth) {
+      const evs = eventsOn(k);
+      evs.slice(0, 2).forEach(e => c.append(el('span', 'ev k-' + (e.kind || ''), e.name)));
+      if (evs.length > 2) c.append(el('span', 'more', '+' + (evs.length - 2)));
+      if (day?.line) c.append(el('span', 'line', '✎'));
+    }
+    c.onclick = () => { sel = k; if (!inMonth) { cur = new Date(d.getFullYear(), d.getMonth(), 1); return pull(); } render(); };
+    grid.append(c);
+  }
+  const lg = $('legend'); lg.innerHTML = '';
+  Object.entries(MOOD_COLOR).forEach(([m, col]) => { const s = el('span', null, m); const i = el('i'); i.style.background = col; s.prepend(i); lg.append(s); });
+  lg.append(el('span', null, '· ✎ 한 줄 회고'));
+  detail();
+}
+
+function detail(){
+  const d = new Date(sel + 'T00:00:00');
+  $('dTitle').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+  const day = data.days[sel], evs = eventsOn(sel);
+  $('dCount').textContent = evs.length ? `일정 ${evs.length}` : '';
+  const rv = $('dReview'); rv.innerHTML = '';
+  if (day && (day.mood || day.line)) {
+    const box = el('div', 'rv');
+    if (day.mood) { const p = el('span', 'pill', day.mood); p.style.background = MOOD_COLOR[day.mood]; p.style.color = ['우울', '좋음'].includes(day.mood) ? '#fff' : 'var(--ink)'; box.append(p); }
+    box.append(el('span', null, day.line || '(한 줄 없음)'));
+    rv.append(box);
+  } else rv.append(el('div', 'rv none', '이 날의 회고가 없어요. DAY-FLOW REVIEW에서 남길 수 있어요.'));
+  const list = $('dList'); list.innerHTML = '';
+  evs.forEach(e => { const it = el('div', 'item'); it.append(el('span', 'ev k-' + (e.kind || ''), e.kind || '일정'), el('span', null, e.name)); if (e.time) it.append(el('span', 'tm', e.time)); list.append(it); });
+  const sk = $('evKind'); if (sk.options.length !== data.kinds.length + 1) { sk.innerHTML = '<option value="">종류</option>'; data.kinds.forEach(k => sk.append(new Option(k, k))); }
+}
+
+async function pull(){
+  render();
+  if (!KEY) { status('my-day.diary/calendar', '주소 끝에 #k=비밀문구 를 붙이면 노션 일정과 회고가 보여요'); return; }
+  status('notion · 불러오는 중…');
+  try { const d = await api('calendar?month=' + ym(cur), 'GET', null, '일정·하루 기록 DB'); data = { events: d.events, days: d.days, kinds: d.kinds.length ? d.kinds : data.kinds }; status('notion · 일정 + 하루 기록'); render(); }
+  catch(e){ status('notion · 연결 안 됨', e.message); }
+}
+$('prev').onclick = () => { cur.setMonth(cur.getMonth() - 1); pull(); };
+$('next').onclick = () => { cur.setMonth(cur.getMonth() + 1); pull(); };
+$('today').onclick = () => { const t = new Date(); cur = new Date(t.getFullYear(), t.getMonth(), 1); sel = ymd(t); pull(); };
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('evName').value.trim(), kind = $('evKind').value || undefined; if (!name) return;
+  if (!KEY) return status('my-day.diary/calendar', '노션에 연결해야 일정을 추가할 수 있어요');
+  const tmp = { id: 'tmp', name, start: sel, end: null, time: null, kind: kind || null };
+  data.events.push(tmp); $('evName').value = ''; render();
+  try { Object.assign(tmp, await api('calendar', 'POST', { name, date: sel, kind }, '일정 DB')); status('notion · 일정 + 하루 기록'); render(); }
+  catch(err){ data.events = data.events.filter(x => x !== tmp); $('evName').value = name; render(); status('notion · 추가 실패', err.message); }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && KEY) pull(); });
+pull();
+</script>
+</body>
+</html>

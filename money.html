@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MONEY-LOG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+  .donut{position:relative;width:118px;height:118px}
+  .donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .donut .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .donut small{font:500 9px "IBM Plex Mono",monospace;color:var(--sub);display:block}
+  .donut b{font:700 15px "Gowun Batang",serif;color:var(--usu)}
+  .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .box{background:var(--wash);border-radius:10px;padding:6px 8px}
+  .box small{font:500 9px "IBM Plex Mono",monospace;color:var(--sub);display:block}
+  .box b{font:700 13px "Gowun Batang",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .box.in b{color:var(--meadow)} .box.out b{color:var(--usu)}
+  .cats{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11px;color:var(--sub)}
+  .cats i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+  .budget{margin-top:8px}
+  .budget .track{height:6px;border-radius:99px;background:#F3ECE6;overflow:hidden;margin-top:3px}
+  .budget .fill{height:100%;background:linear-gradient(90deg,var(--berry),var(--usu));border-radius:99px;transition:width .5s}
+  .budget.over .fill{background:var(--soldier)}
+  .recent{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+  .it{display:flex;gap:8px;align-items:center;font-size:12.5px}
+  .it .d{font:500 9.5px "IBM Plex Mono",monospace;color:var(--mute);width:34px;flex-shrink:0}
+  .it .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .am{font:500 11px "IBM Plex Mono",monospace;flex-shrink:0}
+  .it .am.in{color:var(--meadow)} .it .am.out{color:var(--usu)}
+  form{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+  form .nm{flex:1 1 110px} form .am{width:92px} form select{flex:0 0 auto}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:0 9px;font-size:12px;cursor:pointer;color:var(--sub)}
+  .seg button[aria-pressed="true"]{background:var(--berry);color:#4A2F2D}
+  @media (max-width:480px){ .top{grid-template-columns:1fr;justify-items:center} .sum{width:100%} }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/money</div></div>
+  <div class="body">
+    <div class="title">MONEY—LOG</div>
+    <div class="head">
+      <span class="sub">이번 달 가계부</span>
+      <div class="nav"><button id="prev" aria-label="이전 달">‹</button><b id="ym"></b><button id="next" aria-label="다음 달">›</button></div>
+    </div>
+    <div class="top">
+      <div class="donut"><svg viewBox="0 0 100 100" id="ring"></svg><div class="v"><div><small>지출</small><b id="exp">0원</b></div></div></div>
+      <div>
+        <div class="sum">
+          <div class="box in"><small>수입</small><b id="inc">0원</b></div>
+          <div class="box out"><small>지출</small><b id="out">0원</b></div>
+          <div class="box"><small>남은 돈</small><b id="left">0원</b></div>
+        </div>
+        <div class="budget" id="budget" hidden><span class="mono" id="bText"></span><div class="track"><div class="fill" id="bFill"></div></div></div>
+        <div class="cats" id="cats"></div>
+      </div>
+    </div>
+    <div class="recent" id="recent"></div>
+    <form id="form">
+      <div class="seg" role="group" aria-label="구분"><button type="button" data-t="지출" aria-pressed="true">지출</button><button type="button" data-t="수입" aria-pressed="false">수입</button></div>
+      <input class="field nm" id="nm" maxlength="100" placeholder="내용">
+      <input class="field am" id="am" inputmode="numeric" placeholder="금액">
+      <select class="field" id="cat"></select>
+      <button class="btn">ADD</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, hash, $, ymd, ym, won, api, status, el } = KIT;
+const BUDGET = Number(hash.get('b')) || 0;  // 주소 끝 &b=800000 이면 예산 막대
+const COLORS = ['#B97D7B', '#ECC4C3', '#928E5E', '#DDD3C9', '#575527', '#C9A99A', '#A99A8C'];
+let cur = new Date(); cur.setDate(1);
+let type = '지출';
+let data = { items: [], income: 0, expense: 0, byCategory: {}, categories: [] };
+
+function ring(){
+  const svg = $('ring'), C = 2 * Math.PI * 40;
+  const entries = Object.entries(data.byCategory).sort((a, b) => b[1] - a[1]);
+  let html = `<circle cx="50" cy="50" r="40" fill="none" stroke="#F3ECE6" stroke-width="14"/>`, off = 0;
+  entries.forEach(([k, v], i) => {
+    const len = data.expense ? v / data.expense * C : 0;
+    html += `<circle cx="50" cy="50" r="40" fill="none" stroke="${COLORS[i % COLORS.length]}" stroke-width="14" stroke-dasharray="${Math.max(0, len - 1)} ${C}" stroke-dashoffset="${-off}"/>`;
+    off += len;
+  });
+  svg.innerHTML = html;
+  const cats = $('cats'); cats.innerHTML = '';
+  entries.forEach(([k, v], i) => { const s = el('span', null, `${k} ${Math.round(v / data.expense * 100)}%`); const d = el('i'); d.style.background = COLORS[i % COLORS.length]; s.prepend(d); cats.append(s); });
+  if (!entries.length) cats.append(el('span', null, '아직 이번 달 지출이 없어요'));
+}
+function render(){
+  $('ym').textContent = `${cur.getFullYear()}.${String(cur.getMonth() + 1).padStart(2, '0')}`;
+  $('exp').textContent = won(data.expense); $('inc').textContent = won(data.income); $('out').textContent = won(data.expense);
+  $('left').textContent = won(data.income - data.expense);
+  ring();
+  if (BUDGET) {
+    const p = data.expense / BUDGET * 100;
+    $('budget').hidden = false; $('budget').classList.toggle('over', p > 100);
+    $('bText').textContent = `예산 ${won(BUDGET)} 중 ${Math.round(p)}% · ${p > 100 ? won(data.expense - BUDGET) + ' 넘음' : won(BUDGET - data.expense) + ' 남음'}`;
+    $('bFill').style.width = Math.min(100, p) + '%';
+  }
+  const r = $('recent'); r.innerHTML = '';
+  data.items.slice(0, 5).forEach(it => {
+    const row = el('div', 'it');
+    row.append(el('span', 'd', it.date ? it.date.slice(5).replace('-', '/') : ''), el('span', 'nm', it.name + (it.category ? ' · ' + it.category : '')),
+      el('span', 'am ' + (it.type === '수입' ? 'in' : 'out'), (it.type === '수입' ? '+' : '−') + won(it.amount)));
+    r.append(row);
+  });
+  if (!data.items.length) r.append(el('div', 'empty', '이 달 기록이 없어요. 아래에 적어 보세요'));
+  const sc = $('cat'); if (sc.options.length !== data.categories.length + 1) { sc.innerHTML = '<option value="">분류</option>'; data.categories.forEach(c => sc.append(new Option(c, c))); }
+}
+async function pull(){
+  render();
+  if (!KEY) return status('my-day.diary/money', '주소 끝에 #k=비밀문구 를 붙이면 노션 가계부가 보여요');
+  status('notion · 불러오는 중…');
+  try { data = await api('money?month=' + ym(cur), 'GET', null, '가계부 DB'); status('notion · 가계부'); render(); }
+  catch(e){ status('notion · 연결 안 됨', e.message); }
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { type = b.dataset.t; document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('am').addEventListener('input', e => { const n = e.target.value.replace(/[^\d]/g, ''); e.target.value = n ? Number(n).toLocaleString('ko-KR') : ''; });
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('nm').value.trim(), amount = Number($('am').value.replace(/[^\d]/g, '')), category = $('cat').value || undefined;
+  if (!name || !amount) return status($('url').textContent, '내용과 금액을 적어 주세요');
+  if (!KEY) return status('my-day.diary/money', '노션에 연결해야 기록할 수 있어요');
+  // 보고 있는 달이 이번 달이면 오늘, 아니면 그 달 1일로 적는다
+  const now = new Date(), date = ym(now) === ym(cur) ? ymd(now) : ym(cur) + '-01';
+  $('nm').value = ''; $('am').value = '';
+  try { await api('money', 'POST', { name, amount, type, category, date }, '가계부 DB'); await pull(); }
+  catch(err){ $('nm').value = name; $('am').value = amount.toLocaleString('ko-KR'); status('notion · 기록 실패', err.message); }
+};
+$('prev').onclick = () => { cur.setMonth(cur.getMonth() - 1); pull(); };
+$('next').onclick = () => { cur.setMonth(cur.getMonth() + 1); pull(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && KEY) pull(); });
+pull();
+</script>
+</body>
+</html>
