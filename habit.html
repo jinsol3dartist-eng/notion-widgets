@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WEEKLY HABIT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --fog:#DDD3C9; --berry:#ECC4C3; --usu:#B97D7B; --meadow:#928E5E; --soldier:#575527;
+    --paper:#FFFDFB; --ink:#3E3631; --sub:#8A7F76; --line:#E9E1D9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:transparent}
+  body{font-family:"Gowun Dodum",system-ui,sans-serif;color:var(--ink);padding:10px;-webkit-font-smoothing:antialiased}
+
+  /* macOS 창 프레임 */
+  .win{background:var(--paper);border:1px solid var(--fog);border-radius:16px;overflow:hidden;box-shadow:0 2px 0 rgba(185,125,123,.08)}
+  .bar{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#F6F1EC;border-bottom:1px solid var(--line)}
+  .dots{display:flex;gap:6px;flex-shrink:0}
+  .dots i{width:10px;height:10px;border-radius:50%;display:block}
+  .dots i:nth-child(1){background:var(--usu)}
+  .dots i:nth-child(2){background:var(--berry)}
+  .dots i:nth-child(3){background:var(--meadow)}
+  .url{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 12px;
+       font:500 10.5px "IBM Plex Mono",monospace;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+
+  .body{padding:16px 16px 14px}
+  .title{display:flex;align-items:center;gap:8px;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.18em;color:var(--soldier)}
+  .title::before,.title::after{content:"";height:1px;background:var(--fog);flex:1}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:12px 0 10px;flex-wrap:wrap}
+  .sub{font:700 17px "Gowun Batang",serif;background:linear-gradient(transparent 62%,var(--berry) 62%);padding:0 2px}
+  .range{font:500 10.5px "IBM Plex Mono",monospace;color:var(--sub)}
+
+  table{width:100%;border-collapse:separate;border-spacing:0 4px;table-layout:fixed}
+  th{font:500 10px "IBM Plex Mono",monospace;color:var(--sub);font-weight:500;padding-bottom:2px}
+  th.today{color:var(--usu)}
+  th.name,td.name{width:34%;text-align:left}
+  th.cnt,td.cnt{width:46px;text-align:right}
+  td{text-align:center;padding:2px 0}
+  td.name{font-size:13px;padding-right:6px}
+  td.name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:text;border-radius:6px;padding:2px 4px}
+  td.name span:hover{background:#F6F1EC}
+  td.name input{width:100%;font:inherit;border:1px solid var(--berry);border-radius:6px;padding:1px 4px;outline:none;background:#fff;color:var(--ink)}
+  td.today{background:rgba(236,196,195,.22)}
+  td.cnt{font:500 10.5px "IBM Plex Mono",monospace;color:var(--sub);white-space:nowrap}
+  td.cnt.full{color:var(--usu)}
+
+  .heart{background:none;border:0;cursor:pointer;width:100%;max-width:30px;aspect-ratio:1;display:inline-grid;place-items:center;border-radius:8px;-webkit-tap-highlight-color:transparent}
+  .heart:hover{background:rgba(236,196,195,.25)}
+  .heart svg{width:68%;height:68%;transition:transform .15s}
+  .heart path{fill:none;stroke:var(--fog);stroke-width:2}
+  .heart.on path{fill:var(--berry);stroke:var(--usu)}
+  .heart.on svg{animation:pop .25s ease}
+  @keyframes pop{50%{transform:scale(1.25)}}
+
+  .del{visibility:hidden;background:none;border:0;color:var(--sub);cursor:pointer;font-size:12px;margin-left:2px}
+  tr:hover .del{visibility:visible}
+  @media (hover:none){.del{visibility:visible}}
+
+  .foot{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .add{flex:1;display:flex;gap:6px}
+  .add input{flex:1;min-width:0;font:13px "Gowun Dodum",sans-serif;border:1px dashed var(--fog);border-radius:10px;padding:6px 10px;outline:none;background:transparent;color:var(--ink)}
+  .add input:focus{border-color:var(--berry);border-style:solid}
+  .btn{font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.06em;border:1px solid var(--fog);background:#fff;color:var(--soldier);border-radius:10px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--berry);border-color:var(--berry)}
+  .btn.ghost{color:var(--sub)}
+
+  .bar-total{height:6px;background:#F3ECE6;border-radius:99px;overflow:hidden;margin-top:12px}
+  .bar-total i{display:block;height:100%;background:linear-gradient(90deg,var(--berry),var(--usu));border-radius:99px;transition:width .3s}
+  .total{display:flex;justify-content:space-between;font:500 10px "IBM Plex Mono",monospace;color:var(--sub);margin-top:5px}
+
+  @media (max-width:380px){
+    body{padding:4px}
+    .body{padding:12px 10px}
+    th.name,td.name{width:30%}
+    td.name{font-size:12px}
+    th.cnt,td.cnt{width:40px}
+    .del{font-size:10px;margin-left:1px}
+    .url{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url">my-habit.diary/weekly</div></div>
+  <div class="body">
+    <div class="title">WEEKLY—HABIT</div>
+    <div class="head"><span class="sub">이번 주 습관</span><span class="range" id="range"></span></div>
+    <table>
+      <thead><tr id="hrow"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="bar-total"><i id="fill"></i></div>
+    <div class="total"><span>THIS WEEK</span><span id="pct"></span></div>
+    <div class="foot">
+      <form class="add" id="addForm"><input id="newHabit" placeholder="+ 습관 추가" maxlength="30"><button class="btn" type="submit">ADD</button></form>
+      <button class="btn ghost" id="reset" title="이번 주 체크 지우기">RESET</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'weekly-habit-v1';
+const DAYS = ['월','화','수','목','금','토','일'];
+const DEFAULT = ['물 500ml','일기','콩이 산책','스텝퍼 500개 이상'];
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+
+// 이번 주 월요일 (로컬 날짜)
+function monday(d = new Date()){
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return m;
+}
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function load(){
+  let s;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+  if (!s || !Array.isArray(s.habits)) s = { habits: DEFAULT.map(n => ({ id: uid(), name: n })), week: '', checks: {} };
+  const wk = ymd(monday());
+  if (s.week !== wk) { s.week = wk; s.checks = {}; }  // 새 주가 되면 자동 초기화
+  return s;
+}
+let state = load();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+let todayIdx = 0;
+
+function render(){
+  todayIdx = (new Date().getDay() + 6) % 7;
+  const mon = monday(), sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const f = d => `${d.getMonth()+1}.${d.getDate()}`;
+  document.getElementById('range').textContent = `${f(mon)} — ${f(sun)}`;
+
+  document.getElementById('hrow').innerHTML =
+    '<th class="name"></th>' +
+    DAYS.map((d,i) => `<th class="${i===todayIdx?'today':''}">${d}</th>`).join('') +
+    '<th class="cnt"></th>';
+
+  const tb = document.getElementById('rows');
+  tb.innerHTML = '';
+  let done = 0;
+  state.habits.forEach(h => {
+    const c = state.checks[h.id] || [];
+    const n = c.filter(Boolean).length; done += n;
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.className = 'name';
+    const span = document.createElement('span');
+    span.textContent = h.name; span.title = '눌러서 이름 바꾸기';
+    span.onclick = () => rename(name, h);
+    name.appendChild(span);
+    tr.appendChild(name);
+    DAYS.forEach((_, i) => {
+      const td = document.createElement('td');
+      if (i === todayIdx) td.className = 'today';
+      const b = document.createElement('button');
+      b.className = 'heart' + (c[i] ? ' on' : '');
+      b.setAttribute('aria-label', `${h.name} ${DAYS[i]}요일`);
+      b.setAttribute('aria-pressed', !!c[i]);
+      b.innerHTML = HEART;
+      b.onclick = () => { const a = state.checks[h.id] || Array(7).fill(false); a[i] = !a[i]; state.checks[h.id] = a; save(); render(); };
+      td.appendChild(b); tr.appendChild(td);
+    });
+    const cnt = document.createElement('td');
+    cnt.className = 'cnt' + (n === 7 ? ' full' : '');
+    cnt.innerHTML = `${n}/7<button class="del" title="삭제">✕</button>`;
+    cnt.querySelector('.del').onclick = () => {
+      if (!confirm(`'${h.name}' 습관을 지울까요?`)) return;
+      state.habits = state.habits.filter(x => x.id !== h.id); delete state.checks[h.id]; save(); render();
+    };
+    tr.appendChild(cnt);
+    tb.appendChild(tr);
+  });
+  const total = state.habits.length * 7;
+  const p = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('fill').style.width = p + '%';
+  document.getElementById('pct').textContent = `${done} / ${total} · ${p}%`;
+}
+
+function rename(td, h){
+  const inp = document.createElement('input');
+  inp.value = h.name; inp.maxLength = 30;
+  td.innerHTML = ''; td.appendChild(inp); inp.focus(); inp.select();
+  let fin = false;
+  const done = ok => { if (fin) return; fin = true; const v = inp.value.trim(); if (ok && v) { h.name = v; save(); } render(); };
+  inp.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+  inp.onblur = () => done(true);
+}
+
+document.getElementById('addForm').onsubmit = e => {
+  e.preventDefault();
+  const inp = document.getElementById('newHabit'), v = inp.value.trim();
+  if (!v) return;
+  state.habits.push({ id: uid(), name: v }); inp.value = ''; save(); render();
+};
+document.getElementById('reset').onclick = () => {
+  if (confirm('이번 주 체크를 모두 지울까요?')) { state.checks = {}; save(); render(); }
+};
+// 다른 탭/창에서 바뀌면 반영, 자정 넘어 새 주가 되면 갱신
+window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { state = load(); render(); } });
+
+render();
+</script>
+</body>
+</html>
