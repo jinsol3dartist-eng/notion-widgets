@@ -47,9 +47,23 @@
   .chip .grip{touch-action:none;cursor:grab;color:#C9BFB5;font-size:12px;padding:2px 2px;user-select:none;-webkit-user-select:none}
   .chip .tx{flex:1;min-width:0;overflow-wrap:anywhere}
   .chip .tag{flex-shrink:0;font:500 9.5px "IBM Plex Mono",monospace;padding:2px 6px;border-radius:999px}
-  .chip .x{border:0;background:none;color:#C2B8AF;cursor:pointer;font-size:11px;padding:0 2px;visibility:hidden}
-  .chip:hover .x{visibility:visible}
-  @media (hover:none){.chip .x{visibility:visible}}
+  .chip{position:relative;flex-wrap:wrap}
+  .chip .tx{flex:1 1 70px}
+  /* 빠른 버튼: 마우스를 올리면 카드 오른쪽 위에 떠요(자리를 차지하지 않음). 터치 화면은 카드 아래 줄에 항상 보여요 */
+  .chip .acts{display:flex;gap:1px;position:absolute;top:2px;right:3px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:8px;padding:1px;box-shadow:0 2px 8px rgba(87,85,39,.10);visibility:hidden;z-index:2}
+  .chip:hover .acts,.chip:focus-within .acts{visibility:visible}
+  @media (hover:none){.chip .acts{position:static;visibility:visible;flex-basis:100%;justify-content:flex-end;border:0;box-shadow:none;background:none;padding:0}}
+  .chip .acts button{border:0;background:none;color:#B5AAA0;cursor:pointer;font-size:11px;line-height:1;padding:3px 3px;border-radius:6px}
+  .chip .acts button:hover{background:var(--wash);color:var(--usu)}
+  .chip .num{flex-shrink:0;font:500 9.5px "IBM Plex Mono",monospace;color:var(--usu);min-width:14px;text-align:right}
+  .dnav{display:flex;align-items:center;gap:3px}
+  .dnav button{border:1px solid var(--line);background:#fff;border-radius:999px;min-width:22px;height:22px;cursor:pointer;color:var(--sub);font-size:11px;padding:0 6px}
+  .dnav button:hover{background:var(--wash)}
+  .dnav .date{min-width:58px;text-align:center}
+  .dnav .back{font:500 9.5px "IBM Plex Mono",monospace;color:var(--usu);border-color:#F0D3D2}
+  .card h4 .qn{font:700 13px "Gowun Batang",serif;letter-spacing:0;color:var(--ink)}
+  .card h4 .hint{font:500 9px "IBM Plex Mono",monospace;color:var(--mute);letter-spacing:0}
+  .card h4 .range{font:500 9px "IBM Plex Mono",monospace;color:var(--mute);letter-spacing:0}
   .chip.done .tx{text-decoration:line-through;color:var(--sub)}
   .chip input[type=checkbox]{appearance:none;width:15px;height:15px;border:1.5px solid var(--fog);border-radius:5px;flex-shrink:0;cursor:pointer;display:grid;place-items:center}
   .chip input[type=checkbox]:checked{background:var(--berry);border-color:var(--usu)}
@@ -126,7 +140,8 @@
   <div class="body">
     <div class="title">DAY—FLOW</div>
     <div class="head">
-      <div><span class="sub">오늘의 흐름</span> <span class="date" id="date"></span></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sub" id="subT">오늘의 흐름</span>
+        <span class="dnav"><button id="dPrev" aria-label="전날">‹</button><span class="date" id="date"></span><button id="dNext" aria-label="다음날">›</button><button class="back" id="dBack" hidden>오늘로</button></span></div>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="matrix" aria-selected="true">MATRIX</button>
         <button class="tab" role="tab" data-tab="flow" aria-selected="false">FLOW</button>
@@ -178,6 +193,11 @@
 <script>
 const QUADS = ['긴급·중요', '중요', '긴급', '나중에'];
 const SLOTS = [['오전','am'], ['오후','pm'], ['밤','nt']];
+// 노션에 저장되는 값은 그대로 두고, 화면에만 다이어리 말투 이름을 쓴다
+const QNAME = { '긴급·중요': '지금 바로', '중요': '차근차근', '긴급': '후딱 처리', '나중에': '내려놓기' };
+const QHINT = ['중요 · 급함', '중요 · 여유', '덜 중요 · 급함', '덜 중요 · 여유'];
+const QEMPTY = ['오늘 꼭 끝낼 일', '시간 정해 두고 할 일', '짧게 해치울 일', '안 해도 괜찮은 일'];
+const SRANGE = { '오전': '~ 13시', '오후': '13 ~ 18시', '밤': '18시 ~' };
 const LOCAL_MOODS = ['좋음', '보통', '피곤', '설렘', '우울'];
 const LKEY = 'dayflow-v1';
 const WKEY = new URLSearchParams(location.hash.slice(1)).get('k');
@@ -185,7 +205,10 @@ const DB = !!WKEY;
 const $ = id => document.getElementById(id);
 
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-let today = ymd(new Date());
+let today = ymd(new Date());   // 보고 있는 날 (‹ › 로 바뀜)
+let moved = false;              // 다른 날로 옮겨 봤는지
+const realToday = () => ymd(new Date());
+const shift = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
 let S = { tasks: [], review: { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
 
 function status(t, err){ $('url').textContent = t; $('msg').textContent = err || ''; }
@@ -203,7 +226,7 @@ function loadLocal(){
   try { ALL = JSON.parse(localStorage.getItem(LKEY)) || ALL; } catch(e) {}
   ALL.tasks ||= []; ALL.reviews ||= {};
   // 지난 날의 끝낸 일은 숨기고, 못 끝낸 일은 밀린 일로 남긴다
-  const tasks = ALL.tasks.filter(t => t.date === today || !t.done);
+  const tasks = ALL.tasks.filter(t => t.date === today || (!t.done && (!t.date || t.date < today)));
   return { tasks, review: ALL.reviews[today] || { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
 }
 function saveLocal(){
@@ -221,7 +244,7 @@ async function persist(fn, failMsg){
 }
 
 async function pull(force){
-  today = ymd(new Date());
+  if (!moved) today = realToday();
   if (!DB) { S = loadLocal(); render(); return; }
   if (busy && !force) return;
   status('notion · 불러오는 중…');
@@ -260,6 +283,13 @@ async function toggleDone(t){
   const f = patchTask(t, { done: !t.done }); render();
   await persist(() => api('POST', { action: 'updateTask', id: t.id, ...f }), '체크 실패');
 }
+// 내일로 미루기: 다음 날로 옮기고 시간대는 비운다
+async function postpone(t){
+  const date = shift(t.date && t.date > today ? t.date : today, 1);
+  Object.assign(t, { date, slot: null, order: null });
+  S.tasks = S.tasks.filter(x => x !== t); render();
+  await persist(() => api('POST', { action: 'updateTask', id: t.id, date, slot: null, order: null }), '미루기 실패');
+}
 async function setProject(t, project){
   if ((t.project || null) === project) return;
   t.project = project; render();
@@ -292,13 +322,21 @@ function chip(t, opts = {}){
     const c = document.createElement('input'); c.type = 'checkbox'; c.checked = t.done; c.setAttribute('aria-label', t.name + ' 완료');
     c.onchange = () => toggleDone(t); el.appendChild(c);
   }
+  if (opts.num) { const n = document.createElement('span'); n.className = 'num'; n.textContent = opts.num; el.appendChild(n); }
   const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = t.name; el.appendChild(tx);
   if (t.date && t.date < today) { const o = document.createElement('span'); o.className = 'old'; o.textContent = t.date.slice(5).replace('-', '/'); o.title = '밀린 일'; el.appendChild(o); }
   const pj = t.project && S.projects.find(p => p.id === t.project);
   if (pj) { const g = document.createElement('span'); g.className = 'pjt'; g.textContent = pj.name; g.title = pj.name; el.appendChild(g); }
-  if (opts.tag && qi >= 0) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = t.quadrant; el.appendChild(g); }
-  const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = '지우기'; x.onclick = () => removeTask(t);
-  el.appendChild(x);
+  if (opts.tag && qi >= 0) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = QNAME[t.quadrant]; g.title = t.quadrant; el.appendChild(g); }
+  // 마우스를 올리면 나오는 빠른 버튼
+  const acts = document.createElement('span'); acts.className = 'acts';
+  const act = (sym, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = sym; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; acts.appendChild(b); };
+  if (!opts.check) act('✓', '완료', () => toggleDone(t));
+  if (opts.zone) act('▲', '맨 위로', () => moveTask(t.id, opts.zone, 0));
+  if (opts.zone && opts.zone.startsWith('s:') && t.slot) act('↩', '배치 전으로', () => moveTask(t.id, 's:', 0));
+  if (!t.done) act('→', '내일로 미루기', () => postpone(t));
+  act('✕', '지우기', () => removeTask(t));
+  el.appendChild(acts);
   grip.addEventListener('pointerdown', e => startDrag(e, t, el));
   el.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(t, e.clientX, e.clientY); });
   // 폰: 글자를 꾹 누르면 같은 메뉴
@@ -315,34 +353,40 @@ function fill(box, items, opts, emptyText){
 function render(){
   const d = new Date(today + 'T00:00:00');
   $('date').textContent = `${d.getMonth()+1}.${d.getDate()} ${'일월화수목금토'[d.getDay()]}`;
+  const rt = realToday();
+  $('dBack').hidden = today === rt;
+  $('subT').textContent = today === rt ? '오늘의 흐름' : today < rt ? '지난 흐름' : '미리 보는 흐름';
   const open = S.tasks.filter(t => !t.done);
 
   // MATRIX
   const inbox = open.filter(t => !t.quadrant).sort(byOrder);
-  fill($('inbox'), inbox, {}, '여기에 적고, 오른쪽 칸으로 끌어요');
+  fill($('inbox'), inbox, { zone: 'q:' }, '여기에 적고, 오른쪽 칸으로 끌어요');
   $('inboxN').textContent = inbox.length || '';
   const quads = $('quads'); quads.innerHTML = '';
   QUADS.forEach((q, i) => {
     const items = S.tasks.filter(t => t.quadrant === q && !t.done).sort(byOrder);
     const c = document.createElement('div'); c.className = 'card';
-    c.innerHTML = `<h4><span class="qd qd${i}"></span>${q}<span class="n">${items.length || ''}</span></h4>`;
+    c.innerHTML = `<h4><span class="qd qd${i}"></span><b class="qn">${QNAME[q]}</b> <span class="hint">${QHINT[i]}</span><span class="n">${items.length || ''}</span></h4>`;
     const box = document.createElement('div'); box.className = 'drop'; box.dataset.drop = 'q:' + q;
-    fill(box, items, {}, ['지금 바로', '시간 내서', '빨리 처리', '언젠가'][i]);
+    fill(box, items, { zone: 'q:' + q }, QEMPTY[i]);
     c.appendChild(box); quads.appendChild(c);
   });
 
   // FLOW
   const slots = $('slots'); slots.innerHTML = '';
+  let num = 0;  // 오전 → 오후 → 밤으로 이어지는 하루 순서 번호
   SLOTS.forEach(([s, cls]) => {
     const items = S.tasks.filter(t => t.slot === s).sort(byOrder);
     const c = document.createElement('div'); c.className = 'card slot-' + cls;
-    c.innerHTML = `<h4>${s}<span class="n">${items.filter(t=>t.done).length}/${items.length}</span></h4>`;
+    c.innerHTML = `<h4>${s} <span class="range">${SRANGE[s]}</span><span class="n">${items.filter(t=>t.done).length}/${items.length}</span></h4>`;
     const box = document.createElement('div'); box.className = 'drop'; box.dataset.drop = 's:' + s;
-    fill(box, items, { check: true, tag: true }, '여기로 끌어요');
+    box.innerHTML = '';
+    if (!items.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = '여기로 끌어요'; box.appendChild(e); }
+    items.forEach(t => box.appendChild(chip(t, { check: true, tag: true, zone: 's:' + s, num: ++num })));
     c.appendChild(box); slots.appendChild(c);
   });
   const tray = open.filter(t => t.quadrant && !t.slot).sort((a, b) => QUADS.indexOf(a.quadrant) - QUADS.indexOf(b.quadrant) || byOrder(a, b));
-  fill($('tray'), tray, { tag: true }, 'MATRIX에서 분류한 일이 여기 모여요');
+  fill($('tray'), tray, { tag: true }, 'MATRIX에서 분류한 일이 여기 모여요 · 지금 바로 칸이 맨 위');
   $('trayN').textContent = tray.length || '';
 
   // REVIEW
@@ -437,6 +481,11 @@ function onUp(e){
   for (let i = 0; i < sibs.length; i++) { const r = sibs[i].getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { idx = i; break; } }
   moveTask(t.id, over.dataset.drop, idx);
 }
+
+function go(d){ today = d; moved = d !== realToday(); closeMenu?.(); pull(true); }
+$('dPrev').onclick = () => go(shift(today, -1));
+$('dNext').onclick = () => go(shift(today, 1));
+$('dBack').onclick = () => go(realToday());
 
 window.addEventListener('storage', e => { if (!DB && e.key === LKEY) pull(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
