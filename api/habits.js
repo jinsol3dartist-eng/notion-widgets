@@ -23,10 +23,13 @@ async function readBody(req) {
 module.exports = async function handler(req, res, deps = {}) {
   res.setHeader('Cache-Control', 'no-store');
   const env = deps.env || process.env;
+  // Vercel 변수 이름은 대소문자를 구분한다. 소문자로 넣어도 읽는다.
+  const token = env.NOTION_TOKEN || env.notion_token;
+  const widgetKey = env.WIDGET_KEY || env.widget_key;
   try {
-    if (!env.NOTION_TOKEN || !env.WIDGET_KEY) throw new HttpError(500, 'server not configured');
-    if (!sameKey(req.headers['x-widget-key'], env.WIDGET_KEY)) throw new HttpError(401, 'bad key');
-    const client = makeClient(env.NOTION_TOKEN, env.HABIT_DB_ID || DEFAULT_DB, deps.fetch);
+    if (!token || !widgetKey) throw new HttpError(500, 'server not configured');
+    if (!sameKey(req.headers['x-widget-key'], widgetKey)) throw new HttpError(401, 'bad key');
+    const client = makeClient(token, env.HABIT_DB_ID || env.habit_db_id || DEFAULT_DB, deps.fetch);
 
     if (req.method === 'GET') {
       const url = new URL(req.url, 'http://x');

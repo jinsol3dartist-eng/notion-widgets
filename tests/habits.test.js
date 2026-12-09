@@ -119,3 +119,9 @@ test('missing env gives 500, not a crash', async () => {
   const r = await run({ method: 'GET', url: '/api/habits', headers: H }, { env: {}, fetch: fakeNotion().fetch });
   assert.equal(r.status, 500);
 });
+
+test('accepts lowercase env var names', async () => {
+  const n = fakeNotion();
+  const r = await run({ method: 'GET', url: '/api/habits?start=2026-12-07', headers: H }, { env: { notion_token: 'tok', widget_key: 'secret' }, fetch: n.fetch });
+  assert.equal(r.status, 200);
+});
