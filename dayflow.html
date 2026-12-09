@@ -57,6 +57,17 @@
   .ghost{position:fixed;pointer-events:none;z-index:9;opacity:.92;box-shadow:0 6px 18px rgba(87,85,39,.18);transform:rotate(-1.5deg)}
   .dragging{opacity:.35}
   .old{font:500 9px "IBM Plex Mono",monospace;color:var(--sub)}
+  /* 프로젝트에 넣은 일: 카드 색으로 구분 */
+  .chip.pj{background:#FBF0EF;border-color:#F0D3D2}
+  .chip .pjt{flex-shrink:0;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 9.5px "IBM Plex Mono",monospace;color:var(--usu)}
+  .chip .pjt::before{content:"▸ "}
+  .menu{position:fixed;z-index:10;min-width:170px;max-width:240px;background:#fff;border:1px solid var(--fog);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(87,85,39,.16)}
+  .menu h5{font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.1em;color:var(--soldier);padding:4px 8px 6px}
+  .menu button{display:flex;width:100%;gap:6px;align-items:center;text-align:left;border:0;background:none;border-radius:8px;padding:6px 8px;font-size:12.5px;cursor:pointer}
+  .menu button:hover{background:var(--wash)}
+  .menu button[aria-checked="true"]::after{content:"✓";margin-left:auto;color:var(--usu)}
+  .menu .none{font-size:11.5px;color:var(--sub);padding:4px 8px 6px;line-height:1.5}
+  .hint{font:500 9.5px "IBM Plex Mono",monospace;color:#C2B8AF;margin-top:6px;text-align:right}
 
   /* 사분면 색 */
   .q0 .tag,.qd0{background:var(--usu);color:#fff} .q1 .tag,.qd1{background:var(--berry);color:#5A3A38}
@@ -129,6 +140,7 @@
           <h4>오늘 할 일 <span class="n" id="inboxN"></span></h4>
           <form id="addForm"><input id="newTask" placeholder="+ 할 일 적기" maxlength="100"><button class="btn">ADD</button></form>
           <div class="drop" data-drop="q:" id="inbox"></div>
+          <div class="hint">우클릭·꾹 누르기 → 프로젝트에 넣기</div>
         </div>
         <div class="quads" id="quads"></div>
       </div>
@@ -174,7 +186,7 @@ const $ = id => document.getElementById(id);
 
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let today = ymd(new Date());
-let S = { tasks: [], review: { line: '', mood: null }, moods: LOCAL_MOODS };
+let S = { tasks: [], review: { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
 
 function status(t, err){ $('url').textContent = t; $('msg').textContent = err || ''; }
 
@@ -182,7 +194,7 @@ function status(t, err){ $('url').textContent = t; $('msg').textContent = err ||
 async function api(method, body, qs=''){
   const r = await fetch('/api/dayflow' + qs, { method, headers: { 'x-widget-key': WKEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(r.status === 401 ? '비밀키가 맞지 않아요' : r.status === 404 ? '할 일 DB에 위젯 연결이 필요해요' : (d.error || '연결 실패'));
+  if (!r.ok) throw new Error(r.status === 403 && d.error === 'not a project' ? '그 프로젝트를 찾지 못했어요' : r.status === 401 ? '비밀키가 맞지 않아요' : r.status === 404 ? '할 일 DB에 위젯 연결이 필요해요' : (d.error || '연결 실패'));
   return d;
 }
 // 이 브라우저 모드: ALL에 모든 날의 할 일이 있고, S.tasks는 그중 오늘 보이는 것(같은 객체)
@@ -192,7 +204,7 @@ function loadLocal(){
   ALL.tasks ||= []; ALL.reviews ||= {};
   // 지난 날의 끝낸 일은 숨기고, 못 끝낸 일은 밀린 일로 남긴다
   const tasks = ALL.tasks.filter(t => t.date === today || !t.done);
-  return { tasks, review: ALL.reviews[today] || { line: '', mood: null }, moods: LOCAL_MOODS };
+  return { tasks, review: ALL.reviews[today] || { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
 }
 function saveLocal(){
   ALL.reviews[today] = S.review;
@@ -215,7 +227,7 @@ async function pull(force){
   status('notion · 불러오는 중…');
   try {
     const d = await api('GET', null, '?date=' + today);
-    S = { tasks: d.tasks, review: d.review, moods: d.moods.length ? d.moods : LOCAL_MOODS };
+    S = { tasks: d.tasks, review: d.review, moods: d.moods.length ? d.moods : LOCAL_MOODS, projects: d.projects || [] };
     status('notion · 할 일 + 하루 기록'); render();
   } catch(e){ status('notion · 연결 안 됨', e.message); }
 }
@@ -248,6 +260,11 @@ async function toggleDone(t){
   const f = patchTask(t, { done: !t.done }); render();
   await persist(() => api('POST', { action: 'updateTask', id: t.id, ...f }), '체크 실패');
 }
+async function setProject(t, project){
+  if ((t.project || null) === project) return;
+  t.project = project; render();
+  await persist(() => api('POST', { action: 'updateTask', id: t.id, project }), '프로젝트 넣기 실패');
+}
 async function removeTask(t){
   if (!confirm(`'${t.name}' 할 일을 지울까요?` + (DB ? '\n(노션 휴지통으로 가요)' : ''))) return;
   S.tasks = S.tasks.filter(x => x !== t); ALL.tasks = ALL.tasks.filter(x => x !== t); render();
@@ -267,7 +284,7 @@ $('addForm').onsubmit = async e => {
 function chip(t, opts = {}){
   const qi = QUADS.indexOf(t.quadrant);
   const el = document.createElement('div');
-  el.className = 'chip' + (qi >= 0 ? ' q' + qi : '') + (t.done ? ' done' : '');
+  el.className = 'chip' + (qi >= 0 ? ' q' + qi : '') + (t.done ? ' done' : '') + (t.project ? ' pj' : '');
   el.dataset.id = t.id;
   const grip = document.createElement('span'); grip.className = 'grip'; grip.textContent = '⋮⋮'; grip.title = '끌어서 옮기기';
   el.appendChild(grip);
@@ -277,10 +294,17 @@ function chip(t, opts = {}){
   }
   const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = t.name; el.appendChild(tx);
   if (t.date && t.date < today) { const o = document.createElement('span'); o.className = 'old'; o.textContent = t.date.slice(5).replace('-', '/'); o.title = '밀린 일'; el.appendChild(o); }
+  const pj = t.project && S.projects.find(p => p.id === t.project);
+  if (pj) { const g = document.createElement('span'); g.className = 'pjt'; g.textContent = pj.name; g.title = pj.name; el.appendChild(g); }
   if (opts.tag && qi >= 0) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = t.quadrant; el.appendChild(g); }
   const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = '지우기'; x.onclick = () => removeTask(t);
   el.appendChild(x);
   grip.addEventListener('pointerdown', e => startDrag(e, t, el));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(t, e.clientX, e.clientY); });
+  // 폰: 글자를 꾹 누르면 같은 메뉴
+  let press;
+  tx.addEventListener('touchstart', e => { const p = e.touches[0]; press = setTimeout(() => openMenu(t, p.clientX, p.clientY), 500); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(n => tx.addEventListener(n, () => clearTimeout(press), { passive: true }));
   return el;
 }
 function fill(box, items, opts, emptyText){
@@ -338,6 +362,30 @@ function render(){
   $('stats').innerHTML = '';
   SLOTS.forEach(([s]) => { const it = S.tasks.filter(t => t.slot === s); const st = document.createElement('span'); st.className = 'stat'; st.textContent = `${s} ${it.filter(t=>t.done).length}/${it.length}`; $('stats').appendChild(st); });
 }
+
+// ── 프로젝트 메뉴 ──
+let menu = null;
+function closeMenu(){ menu?.remove(); menu = null; }
+function openMenu(t, x, y){
+  closeMenu();
+  menu = document.createElement('div'); menu.className = 'menu'; menu.setAttribute('role', 'menu');
+  const h = document.createElement('h5'); h.textContent = 'PROJECT · 프로젝트에 넣기'; menu.appendChild(h);
+  if (!DB) { const n = document.createElement('div'); n.className = 'none'; n.textContent = '노션에 연결하면 프로젝트를 고를 수 있어요'; menu.appendChild(n); }
+  else if (!S.projects.length) { const n = document.createElement('div'); n.className = 'none'; n.textContent = '진행 중인 프로젝트가 없어요. (프로젝트 DB에 위젯 연결이 필요할 수도 있어요)'; menu.appendChild(n); }
+  S.projects.forEach(p => {
+    const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.textContent = p.name;
+    b.setAttribute('aria-checked', t.project === p.id);
+    b.onclick = () => { closeMenu(); setProject(t, t.project === p.id ? null : p.id); };
+    menu.appendChild(b);
+  });
+  if (t.project) { const b = document.createElement('button'); b.textContent = '프로젝트에서 빼기'; b.style.color = 'var(--sub)'; b.onclick = () => { closeMenu(); setProject(t, null); }; menu.appendChild(b); }
+  document.body.appendChild(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
+  menu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+}
+document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 
 // ── 회고 ──
 let lineTimer;

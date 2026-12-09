@@ -2,7 +2,7 @@
 // GET  /api/dayflow?date=YYYY-MM-DD   → 그날 할 일 + 밀린 할 일 + 회고(한 줄·기분)
 // POST /api/dayflow {action, ...}
 //   addTask    {name, date, quadrant?}
-//   updateTask {id, done?, quadrant?, slot?, order?, date?}   (quadrant/slot에 null이면 비움)
+//   updateTask {id, done?, quadrant?, slot?, order?, date?, project?}   (quadrant/slot/project에 null이면 비움)
 //   deleteTask {id}                                    (노션 휴지통으로)
 //   setReview  {date, line?, mood?}
 // 모든 요청은 x-widget-key 헤더가 WIDGET_KEY와 같아야 한다.
@@ -11,9 +11,10 @@ const { guard, readBody, send, fail } = require('./_http');
 
 const TASK_DB = '431b72e6c0e08159b3f9e48411558ec2'; // ✅ 할 일
 const LOG_DB = '431b72e6c0e08105ab4cc549b85eb4f8';  // 📸 하루 기록
+const PROJECT_DB = '431b72e6c0e0813587b7e2bfd62e1a6d'; // 🎬 프로젝트
 const QUADRANTS = ['긴급·중요', '중요', '긴급', '나중에'];
 const SLOTS = ['오전', '오후', '밤'];
-const P = { name: '이름', done: '완료', date: '날짜', quadrant: '사분면', slot: '시간대', order: '순서' };
+const P = { name: '이름', done: '완료', date: '날짜', quadrant: '사분면', slot: '시간대', order: '순서', project: '프로젝트' };
 const L = { title: '제목', date: '날짜', line: '한 줄', mood: '기분' };
 
 const bare = (id) => String(id || '').replace(/-/g, '');
@@ -30,6 +31,7 @@ function toTask(pg) {
     quadrant: p[P.quadrant]?.select?.name || null,
     slot: p[P.slot]?.select?.name || null,
     order: typeof p[P.order]?.number === 'number' ? p[P.order].number : null,
+    project: p[P.project]?.relation?.[0]?.id || null,
   };
 }
 
@@ -65,7 +67,7 @@ function taskProps(fields) {
 
 function makeDayflow(token, fetchImpl, ids = {}) {
   const call = makeCall(token, fetchImpl);
-  const taskDb = ids.taskDb || TASK_DB, logDb = ids.logDb || LOG_DB;
+  const taskDb = ids.taskDb || TASK_DB, logDb = ids.logDb || LOG_DB, projectDb = ids.projectDb || PROJECT_DB;
 
   async function queryAll(db, body) {
     const out = [];
@@ -86,6 +88,25 @@ function makeDayflow(token, fetchImpl, ids = {}) {
     return pg;
   }
 
+  // 끝나지 않은 프로젝트 목록. 프로젝트 DB가 연결 안 됐으면 빈 목록(하루 화면은 계속 동작).
+  async function openProjects() {
+    try {
+      const pages = await queryAll(projectDb, { sorts: [{ timestamp: 'created_time', direction: 'ascending' }] });
+      return pages
+        .filter((pg) => (pg.properties?.['단계']?.status?.name || pg.properties?.['단계']?.select?.name) !== '완료')
+        .map((pg) => ({ id: pg.id, name: text(pg.properties?.['이름']?.title) }));
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 404 || e.status === 403)) return [];
+      throw e;
+    }
+  }
+
+  async function ownProject(id) {
+    if (!/^[0-9a-f-]{32,36}$/i.test(String(id || ''))) throw new HttpError(400, 'bad project id');
+    const pg = await call('GET', `/pages/${id}`);
+    if (bare(pg.parent?.database_id) !== bare(projectDb)) throw new HttpError(403, 'not a project');
+  }
+
   async function logPage(date) {
     const [pg] = await queryAll(logDb, {
       filter: { property: L.date, date: { equals: date } },
@@ -96,7 +117,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
 
   async function getDay(date) {
     checkDate(date);
-    const [tasks, log, logSchema] = await Promise.all([
+    const [tasks, log, logSchema, projects] = await Promise.all([
       queryAll(taskDb, {
         filter: { or: [
           { property: P.date, date: { equals: date } },
@@ -107,6 +128,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
       }),
       logPage(date),
       call('GET', `/databases/${logDb}`),
+      openProjects(),
     ]);
     const moods = (logSchema.properties?.[L.mood]?.select?.options || []).map((o) => o.name);
     return {
@@ -114,6 +136,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
       tasks: tasks.map(toTask),
       review: { line: text(log?.properties?.[L.line]?.rich_text), mood: log?.properties?.[L.mood]?.select?.name || null },
       moods,
+      projects,
     };
   }
 
@@ -129,6 +152,10 @@ function makeDayflow(token, fetchImpl, ids = {}) {
     const fields = {};
     for (const k of ['done', 'quadrant', 'slot', 'order', 'date']) if (k in b) fields[k] = b[k];
     const props = taskProps(fields);
+    if ('project' in b) {
+      if (b.project !== null) await ownProject(b.project);
+      props[P.project] = { relation: b.project ? [{ id: b.project }] : [] };
+    }
     if (!Object.keys(props).length) throw new HttpError(400, 'nothing to update');
     await ownTask(b.id);
     return toTask(await call('PATCH', `/pages/${b.id}`, { properties: props }));
@@ -170,7 +197,7 @@ module.exports = async function handler(req, res, deps = {}) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const c = guard(req, deps.env || process.env);
-    const df = makeDayflow(c.token, deps.fetch, { taskDb: c.get('TASK_DB_ID'), logDb: c.get('HABIT_DB_ID') });
+    const df = makeDayflow(c.token, deps.fetch, { taskDb: c.get('TASK_DB_ID'), logDb: c.get('HABIT_DB_ID'), projectDb: c.get('PROJECT_DB_ID') });
     if (req.method === 'GET') {
       const url = new URL(req.url, 'http://x');
       return send(res, 200, await df.getDay(url.searchParams.get('date') || ''));

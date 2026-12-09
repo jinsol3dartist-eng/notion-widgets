@@ -4,7 +4,8 @@ const handler = require('../api/dayflow');
 
 const TASK = 'taskdb00000000000000000000000000';
 const LOG = 'logdb000000000000000000000000000';
-const ENV = { NOTION_TOKEN: 'tok', WIDGET_KEY: 'secret', TASK_DB_ID: TASK, HABIT_DB_ID: LOG };
+const PROJ = 'projdb0000000000000000000000000a';
+const ENV = { NOTION_TOKEN: 'tok', WIDGET_KEY: 'secret', TASK_DB_ID: TASK, HABIT_DB_ID: LOG, PROJECT_DB_ID: PROJ };
 const H = { 'x-widget-key': 'secret' };
 const ID = (n) => String(n).padStart(32, 'a');
 
@@ -46,6 +47,10 @@ const task = (n, props) => ({ id: ID(n), parent: { database_id: TASK }, properti
   '날짜': { date: props.date ? { start: props.date } : null },
   '사분면': { select: props.quadrant ? { name: props.quadrant } : null },
   '시간대': { select: props.slot ? { name: props.slot } : null }, '순서': { number: props.order ?? null },
+  '프로젝트': { relation: props.project ? [{ id: props.project }] : [] },
+} });
+const project = (n, name, stage) => ({ id: ID(n), parent: { database_id: PROJ }, properties: {
+  '이름': { title: [{ plain_text: name }] }, '단계': { status: { name: stage } },
 } });
 
 function run(req, n, env = ENV) {
@@ -70,7 +75,7 @@ test('GET returns tasks, review and mood options, asking for today + undone back
   ]);
   const r = await run({ method: 'GET', url: '/api/dayflow?date=2026-12-09', headers: H }, n);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.tasks[0], { id: ID(1), name: '렌더 체크', done: false, date: '2026-12-09', quadrant: '긴급·중요', slot: '오전', order: 2 });
+  assert.deepEqual(r.body.tasks[0], { id: ID(1), name: '렌더 체크', done: false, date: '2026-12-09', quadrant: '긴급·중요', slot: '오전', order: 2, project: null });
   assert.deepEqual(r.body.review, { line: '좋은 하루', mood: '좋음' });
   assert.deepEqual(r.body.moods, ['좋음', '피곤']);
   const q = n.calls.find((c) => c.path === `/databases/${TASK}/query`).body.filter.or;
@@ -143,4 +148,28 @@ test('updateTask can move a backlog task to today and rejects a bad date', async
   const r = await post({ action: 'updateTask', id: ID(1), quadrant: '중요', date: '2026-12-09' }, n);
   assert.equal(r.body.date, '2026-12-09');
   assert.equal((await post({ action: 'updateTask', id: ID(1), date: 'tomorrow' }, n)).status, 400);
+});
+
+test('GET lists unfinished projects and the project of each task', async () => {
+  const n = fakeNotion([
+    project(50, '동문전', '제작'), project(51, '릴스', '완료'),
+    task(1, { name: '렌더', date: '2026-12-09', project: ID(50) }),
+  ]);
+  const r = await run({ method: 'GET', url: '/api/dayflow?date=2026-12-09', headers: H }, n);
+  assert.deepEqual(r.body.projects, [{ id: ID(50), name: '동문전' }]);
+  assert.equal(r.body.tasks[0].project, ID(50));
+});
+
+test('updateTask puts a task into a project, clears it, and refuses non-project pages', async () => {
+  const n = fakeNotion([project(50, '동문전', '제작'), task(1, { name: '렌더' }), task(2, { name: '다른 할 일' })]);
+  let r = await post({ action: 'updateTask', id: ID(1), project: ID(50) }, n);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.project, ID(50));
+  assert.deepEqual(n.pages.find((p) => p.id === ID(1)).properties['프로젝트'], { relation: [{ id: ID(50) }] });
+  r = await post({ action: 'updateTask', id: ID(1), project: null }, n);
+  assert.equal(r.body.project, null);
+  r = await post({ action: 'updateTask', id: ID(1), project: ID(2) }, n);
+  assert.equal(r.status, 403);
+  r = await post({ action: 'updateTask', id: ID(1), project: 'nope' }, n);
+  assert.equal(r.status, 400);
 });
