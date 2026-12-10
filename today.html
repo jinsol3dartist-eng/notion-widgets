@@ -202,7 +202,7 @@ async function pull(){
       api('dayflow?date=' + today, 'GET', null, '할 일 DB'),
       api('study?date=' + today, 'GET', null, '데일리 과제 DB').catch(() => ({ items: [] })),   // 공부 DB가 없어도 할 일은 보여요
     ]);
-    TASKS = d.tasks; STUDY = s.items || [];
+    TASKS = d.tasks.filter(t => (t.name || '').trim()); STUDY = s.items || [];   // 이름 없는 빈 페이지는 숨김
     PROJ = Object.fromEntries((d.projects || []).map(p => [p.id, p.name]));
     render(); status('notion · 할 일 + 오늘 공부');
   } catch(e){ status('notion · 연결 안 됨', e.message); }
