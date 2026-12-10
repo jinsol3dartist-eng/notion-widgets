@@ -2,7 +2,7 @@
 // GET  /api/dayflow?date=YYYY-MM-DD   → 그날 할 일 + 밀린 할 일 + 회고(한 줄·기분)
 // POST /api/dayflow {action, ...}
 //   addTask    {name, date, quadrant?}
-//   updateTask {id, done?, quadrant?, slot?, order?, date?, project?}   (quadrant/slot/project에 null이면 비움)
+//   updateTask {id, name?, done?, quadrant?, slot?, order?, date?, project?}   (quadrant/slot/project에 null이면 비움)
 //   deleteTask {id}                                    (노션 휴지통으로)
 //   setReview  {date, line?, mood?}
 // 모든 요청은 x-widget-key 헤더가 WIDGET_KEY와 같아야 한다.
@@ -150,7 +150,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
 
   async function updateTask(b) {
     const fields = {};
-    for (const k of ['done', 'quadrant', 'slot', 'order', 'date']) if (k in b) fields[k] = b[k];
+    for (const k of ['name', 'done', 'quadrant', 'slot', 'order', 'date']) if (k in b) fields[k] = b[k];
     const props = taskProps(fields);
     if ('project' in b) {
       if (b.project !== null) await ownProject(b.project);

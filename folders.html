@@ -63,6 +63,15 @@
   .tag.soon{background:var(--usu);color:#fff}
   .item.done{opacity:.55}
   .item .row{margin-top:6px}
+  .add{display:flex;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+  .add input{font:inherit;font-size:13px;border:1px dashed #E2D3CC;border-radius:10px;padding:7px 10px;background:#fff;color:var(--ink);min-width:0}
+  .add input:focus{outline:none;border-style:solid;border-color:var(--berry)}
+  .add .nmi{flex:1 1 140px}
+  .add .dti{flex:0 0 132px;font:500 11px "IBM Plex Mono",monospace;color:var(--sub)}
+  .add button{border:0;border-radius:10px;padding:0 14px;background:var(--usu);color:#fff;font:600 11px "IBM Plex Mono",monospace;cursor:pointer;min-height:34px}
+  .add button:disabled{opacity:.5;cursor:default}
+  .item.new{animation:pop .5s ease}
+  @keyframes pop{from{transform:scale(.96);background:#FDF0EF}to{transform:none}}
   .sec{font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.12em;color:var(--mute);margin:10px 2px 2px}
 </style>
 </head>
@@ -160,14 +169,36 @@ function openFolder(id){
   head.append(back, folderIcon(f, f.percent), t);
   if (f.url) { const o = el('a', 'open', '노션 ↗'); o.href = f.url; o.target = '_blank'; o.rel = 'noopener'; o.title = '노션에서 폴더 페이지 열기'; head.append(o); }
   d.append(head);
+  // 이 폴더에 새 프로젝트 넣기
+  const form = el('form', 'add');
+  const nmi = el('input', 'nmi'); nmi.placeholder = '+ 새 프로젝트 이름'; nmi.maxLength = 100; nmi.setAttribute('aria-label', '새 프로젝트 이름');
+  const dti = el('input', 'dti'); dti.type = 'date'; dti.title = '마감일 (없어도 돼요)'; dti.setAttribute('aria-label', '마감일');
+  const ok = el('button', null, 'ADD'); ok.type = 'submit';
+  form.append(nmi, dti, ok);
+  form.onsubmit = (e) => { e.preventDefault(); addProject(f, nmi.value, dti.value, ok); };
+  d.append(form);
   const box = el('div', 'items');
   const live = f.projects.filter(p => !p.done).sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1);
   const done = f.projects.filter(p => p.done);
   if (!f.projects.length) box.append(el('div', 'empty', '아직 이 폴더에 프로젝트가 없어요\n🎬 프로젝트에서 이 폴더를 고르면 여기 들어와요'));
-  live.forEach(p => box.append(projectRow(p, kind)));
+  live.forEach(p => { const r = projectRow(p, kind); if (p.id === JUST) r.classList.add('new'); box.append(r); });
   if (done.length) { box.append(el('div', 'sec', `끝낸 프로젝트 ${done.length}`)); done.forEach(p => box.append(projectRow(p, kind))); }
   if (box.firstChild && box.firstChild.className === 'empty') box.firstChild.style.whiteSpace = 'pre-line';
   d.append(box);
+}
+
+let JUST = null;
+async function addProject(f, name, deadline, btn){
+  name = name.trim(); if (!name) return;
+  if (!KEY) return status('my-day.diary/folders', '비밀키가 있어야 노션에 저장돼요');
+  btn.disabled = true; status('notion · 저장 중…');
+  try {
+    const p = await api('folders', 'POST', { action: 'addProject', folder: f.id, name, deadline: deadline || null }, '폴더·프로젝트 DB');
+    f.projects.push(p); f.active++;
+    f.percent = Math.round(f.projects.reduce((s, x) => s + x.percent, 0) / f.projects.length);
+    JUST = p.id; openFolder(f.id); JUST = null;
+    status('notion · ' + name + ' 추가했어요');
+  } catch(e){ status('notion · 저장 안 됨', e.message); btn.disabled = false; }
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && OPEN) drawGrid(); });

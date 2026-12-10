@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TODAY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .prog{display:flex;align-items:center;gap:8px;margin:-2px 0 10px}
+  .prog .track{flex:1;height:6px;background:#F3ECE6;border-radius:99px;overflow:hidden}
+  .prog .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--berry),var(--usu));transition:width .5s}
+  .prog span{font:600 10px "IBM Plex Mono",monospace;color:var(--usu);min-width:30px;text-align:right}
+
+  .new{display:flex;gap:6px;margin-bottom:8px}
+  .new input{flex:1;min-width:0;font:inherit;font-size:13.5px;border:1px dashed #E2D3CC;border-radius:12px;padding:9px 12px;background:#fff;color:var(--ink)}
+  .new input:focus{outline:none;border-style:solid;border-color:var(--berry);box-shadow:0 0 0 3px #FBEDEC}
+  .new button{border:0;border-radius:12px;padding:0 14px;background:var(--usu);color:#fff;font:600 11px "IBM Plex Mono",monospace;cursor:pointer}
+
+  .list{display:flex;flex-direction:column;gap:5px}
+  .t{position:relative;display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:7px 9px 7px 8px;background:#fff;transition:background .15s,opacity .2s}
+  .t:hover{background:#FDF9F7}
+  .ck{flex-shrink:0;width:20px;height:20px;border-radius:50%;border:1.6px solid #DCC7C2;background:#fff;cursor:pointer;display:grid;place-items:center;padding:0;transition:all .18s}
+  .ck:hover{border-color:var(--usu)}
+  .ck::after{content:"";width:6px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px) scale(0);transition:transform .18s}
+  .t.done .ck{background:var(--usu);border-color:var(--usu)}
+  .t.done .ck::after{transform:rotate(45deg) translate(-1px,-1px) scale(1)}
+  .t .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.35;cursor:text;word-break:break-all;border-radius:6px;padding:1px 3px;margin:-1px -3px}
+  .t .tx:hover{background:var(--wash)}
+  .t.done .tx{color:#B4A79D;text-decoration:line-through;text-decoration-color:#D8C7C2}
+  .t .ed{flex:1;min-width:0;font:inherit;font-size:13.5px;border:1px solid var(--berry);border-radius:8px;padding:3px 6px;outline:none;color:var(--ink)}
+  .tg{flex-shrink:0;font:500 9px "IBM Plex Mono",monospace;border-radius:999px;padding:1px 7px;background:var(--wash);color:var(--sub);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tg.old{background:#F8E3E2;color:#7A4A48}
+  .tg.pj{background:#EFEDDF;color:#5E5B2C}
+  .acts{display:flex;gap:1px;flex-shrink:0;opacity:0;transition:opacity .15s}
+  .t:hover .acts,.t:focus-within .acts{opacity:1}
+  @media (hover:none){.acts{opacity:1}}
+  .acts button,.acts a{border:0;background:none;color:#B5AAA0;cursor:pointer;font-size:12px;line-height:1;padding:4px;border-radius:6px;text-decoration:none}
+  .acts button:hover,.acts a:hover{background:var(--wash);color:var(--usu)}
+  .t.pop{animation:pop .45s ease}
+  @keyframes pop{from{transform:scale(.97);background:#FDF0EF}to{transform:none}}
+
+  .sec{display:flex;align-items:center;gap:6px;margin:12px 2px 6px;font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.12em;color:var(--mute);cursor:default;user-select:none}
+  .sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .sec.fold{cursor:pointer}
+  .sec b{font-weight:500;color:var(--sub)}
+  .study .t{border-style:dashed}
+  .cheer{display:flex;align-items:center;gap:10px;border-radius:14px;background:#FDF3F2;padding:8px 12px;margin-bottom:8px;font:400 13px "Gowun Batang",serif;color:#7A4A48}
+  .cheer img{width:38px;height:auto;flex-shrink:0;animation:hop 1.6s ease-in-out infinite}
+  @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .cheer[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="url">my-day.diary/today</div></div>
+  <div class="body">
+    <div class="title">TO—DAY</div>
+    <div class="head"><span class="sub">오늘 할 일</span><span class="mono" id="date"></span></div>
+    <div class="prog"><div class="track"><div class="fill" id="fill"></div></div><span id="pct">0/0</span></div>
+    <div class="cheer" id="cheer" hidden><img src="bunny.png" alt="">오늘 할 일 끝! 수고했어요 ♡</div>
+    <form class="new" id="new"><input id="inp" maxlength="100" placeholder="+ 할 일 적고 Enter" aria-label="새 할 일" autocomplete="off"><button type="submit">ADD</button></form>
+    <div class="list" id="list"></div>
+    <div id="doneBox"></div>
+    <div class="study" id="study"></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="kit.js"></script>
+<script>
+const { KEY, $, ymd, api, status, el } = KIT;
+const LS = 'today-v1';
+let today = ymd(new Date());
+let TASKS = [], STUDY = [], PROJ = {}, showDone = false, JUST = null;
+const tomorrow = () => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + 1); return ymd(d); };
+const local = !KEY;
+const saveLocal = () => { if (local) localStorage.setItem(LS, JSON.stringify(TASKS)); };
+
+function counts(){
+  const mine = TASKS.filter(t => t.date === today || !t.done);
+  const items = [...mine, ...STUDY];
+  return { done: items.filter(t => t.done).length, total: items.length };
+}
+function render(){
+  const d = new Date(today + 'T00:00:00');
+  $('date').textContent = `${d.getMonth() + 1}.${d.getDate()} ${'일월화수목금토'[d.getDay()]}`;
+  const c = counts();
+  $('pct').textContent = `${c.done}/${c.total}`;
+  $('fill').style.width = c.total ? (c.done / c.total * 100) + '%' : '0%';
+  $('cheer').hidden = !(c.total && c.done === c.total);
+
+  const open = TASKS.filter(t => !t.done).sort((a, b) => (a.date && a.date < today ? 0 : 1) - (b.date && b.date < today ? 0 : 1));
+  const done = TASKS.filter(t => t.done && t.date === today);
+  const list = $('list'); list.innerHTML = '';
+  if (!open.length) list.append(el('div', 'empty', done.length ? '남은 일이 없어요 🌷' : '오늘 할 일을 위에 적어 보세요'));
+  open.forEach(t => list.append(row(t)));
+
+  const db = $('doneBox'); db.innerHTML = '';
+  if (done.length) {
+    const s = el('div', 'sec fold'); s.innerHTML = `${showDone ? '▾' : '▸'} 끝낸 일 <b>${done.length}</b>`;
+    s.onclick = () => { showDone = !showDone; render(); };
+    db.append(s);
+    if (showDone) { const l = el('div', 'list'); done.forEach(t => l.append(row(t))); db.append(l); }
+  }
+
+  const st = $('study'); st.innerHTML = '';
+  if (STUDY.length) {
+    st.append(el('div', 'sec', '오늘 공부'));
+    const l = el('div', 'list'); STUDY.forEach(s => l.append(studyRow(s))); st.append(l);
+  }
+}
+
+function row(t){
+  const r = el('div', 't' + (t.done ? ' done' : '') + (t.id === JUST ? ' pop' : ''));
+  const ck = el('button', 'ck'); ck.type = 'button'; ck.setAttribute('aria-label', t.done ? '완료 취소' : '완료');
+  ck.onclick = () => toggle(t);
+  const tx = el('span', 'tx', t.name); tx.title = '눌러서 고치기';
+  tx.onclick = () => edit(t, tx);
+  r.append(ck, tx);
+  if (t.project && PROJ[t.project]) r.append(el('span', 'tg pj', PROJ[t.project]));
+  if (!t.done && t.date && t.date < today) r.append(el('span', 'tg old', t.date.slice(5).replace('-', '/') + ' 밀림'));
+  const acts = el('span', 'acts');
+  if (!t.done) { const b = el('button', null, '→'); b.type = 'button'; b.title = '내일로 미루기'; b.setAttribute('aria-label', '내일로 미루기'); b.onclick = () => postpone(t); acts.append(b); }
+  const x = el('button', null, '✕'); x.type = 'button'; x.title = '지우기'; x.setAttribute('aria-label', '지우기'); x.onclick = () => remove(t);
+  acts.append(x); r.append(acts);
+  return r;
+}
+function studyRow(s){
+  const r = el('div', 't' + (s.done ? ' done' : ''));
+  const ck = el('button', 'ck'); ck.type = 'button'; ck.setAttribute('aria-label', s.done ? '완료 취소' : '완료');
+  ck.onclick = () => toggleStudy(s);
+  const tx = el('span', 'tx', s.name); tx.style.cursor = 'default';
+  r.append(ck, tx);
+  if (s.field) r.append(el('span', 'tg', s.field));
+  if (s.tutorial) { const acts = el('span', 'acts'); const a = el('a', null, '▶'); a.href = s.tutorial; a.target = '_blank'; a.rel = 'noopener'; a.title = '튜토리얼 열기'; acts.append(a); acts.style.opacity = 1; r.append(acts); }
+  return r;
+}
+
+async function persist(fn, failMsg){
+  saveLocal();
+  if (local) return;
+  try { await fn(); status('notion · 할 일 + 오늘 공부'); }
+  catch(e){ status('notion · 저장 안 됨', failMsg + ' · ' + e.message); pull(); }
+}
+async function add(name){
+  name = name.trim(); if (!name) return;
+  const t = { id: 'tmp' + Date.now(), name, done: false, date: today, project: null };
+  TASKS.push(t); JUST = t.id; render(); JUST = null;
+  await persist(async () => { const real = await api('dayflow', 'POST', { action: 'addTask', name, date: today }, '할 일 DB'); Object.assign(t, real); }, '추가 실패');
+}
+async function toggle(t){
+  t.done = !t.done;
+  const f = { done: t.done };
+  if (t.done && t.date !== today) { t.date = today; f.date = today; }   // 밀린 일은 오늘 끝낸 걸로
+  render();
+  await persist(() => api('dayflow', 'POST', { action: 'updateTask', id: t.id, ...f }, '할 일 DB'), '체크 실패');
+}
+function edit(t, tx){
+  const ed = el('input', 'ed'); ed.value = t.name; ed.maxLength = 100;
+  tx.replaceWith(ed); ed.focus(); ed.select();
+  let fin = false;
+  const done = async (save) => {
+    if (fin) return; fin = true;
+    const v = ed.value.trim();
+    if (!save || !v || v === t.name) return render();
+    t.name = v; render();
+    await persist(() => api('dayflow', 'POST', { action: 'updateTask', id: t.id, name: v }, '할 일 DB'), '고치기 실패');
+  };
+  ed.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+  ed.onblur = () => done(true);
+}
+async function postpone(t){
+  const d = tomorrow();
+  TASKS = TASKS.filter(x => x !== t); render();
+  status('notion · 내일로 미뤘어요');
+  await persist(() => api('dayflow', 'POST', { action: 'updateTask', id: t.id, date: d, slot: null, order: null }, '할 일 DB'), '미루기 실패');
+}
+async function remove(t){
+  TASKS = TASKS.filter(x => x !== t); render();
+  await persist(() => api('dayflow', 'POST', { action: 'deleteTask', id: t.id }, '할 일 DB'), '지우기 실패');
+}
+async function toggleStudy(s){
+  s.done = !s.done; render();
+  if (local) return;
+  try { await api('study', 'POST', { id: s.id, done: s.done }, '데일리 과제 DB'); }
+  catch(e){ status('notion · 저장 안 됨', e.message); pull(); }
+}
+
+$('new').onsubmit = (e) => { e.preventDefault(); const i = $('inp'); const v = i.value; i.value = ''; add(v); i.focus(); };
+
+async function pull(){
+  today = ymd(new Date());
+  if (local) {
+    TASKS = JSON.parse(localStorage.getItem(LS) || '[]');
+    render(); return status('my-day.diary/today', '주소 끝에 #k=비밀문구 를 붙이면 노션 할 일과 연결돼요');
+  }
+  status('notion · 불러오는 중…');
+  try {
+    const [d, s] = await Promise.all([
+      api('dayflow?date=' + today, 'GET', null, '할 일 DB'),
+      api('study?date=' + today, 'GET', null, '데일리 과제 DB').catch(() => ({ items: [] })),   // 공부 DB가 없어도 할 일은 보여요
+    ]);
+    TASKS = d.tasks; STUDY = s.items || [];
+    PROJ = Object.fromEntries((d.projects || []).map(p => [p.id, p.name]));
+    render(); status('notion · 할 일 + 오늘 공부');
+  } catch(e){ status('notion · 연결 안 됨', e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('.ed')) pull(); });
+pull();
+</script>
+</body>
+</html>

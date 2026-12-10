@@ -65,3 +65,53 @@ test('external icon becomes its url', async () => {
   const { res } = await run([folder('f1', 'x', null, [], { type: 'external', external: { url: 'https://img/x.png' } })], []);
   assert.equal(res.body.folders[0].icon, 'https://img/x.png');
 });
+
+// 쓰기용 가짜 노션
+function fakeWrite(seed) {
+  const pages = [...seed], calls = [];
+  const ok = (d) => ({ ok: true, status: 200, json: async () => d });
+  const fetch = async (url, opt) => {
+    const path = url.replace('https://api.notion.com/v1', '');
+    const body = opt.body ? JSON.parse(opt.body) : undefined;
+    calls.push({ method: opt.method, path, body });
+    let m;
+    if (opt.method === 'GET' && (m = path.match(/^\/pages\/(\w+)$/))) {
+      const p = pages.find((x) => x.id === m[1]);
+      return p ? ok(p) : { ok: false, status: 404, json: async () => ({ message: 'nf' }) };
+    }
+    if (opt.method === 'POST' && path === '/pages') { const p = { id: 'n'.repeat(32), url: 'https://www.notion.so/new', parent: body.parent, properties: body.properties }; pages.push(p); return ok(p); }
+    throw new Error('unexpected ' + opt.method + ' ' + path);
+  };
+  return { fetch, calls };
+}
+function post(body, n) {
+  return new Promise((resolve) => {
+    const res = { statusCode: 200, setHeader() {}, end(s) { resolve({ status: this.statusCode, body: JSON.parse(s) }); } };
+    handler({ method: 'POST', url: '/api/folders', headers: { 'x-widget-key': 'secret' }, body }, res, { env: ENV, fetch: n.fetch });
+  });
+}
+const FID = 'f'.repeat(32);
+const fpage = { id: FID, parent: { database_id: FOLD }, properties: {} };
+
+test('addProject creates a 기획 project inside the folder', async () => {
+  const n = fakeWrite([fpage]);
+  const r = await post({ action: 'addProject', folder: FID, name: '  새 릴스 ', deadline: '2027-01-03' }, n);
+  assert.equal(r.status, 200);
+  const c = n.calls.find((x) => x.method === 'POST');
+  assert.equal(c.body.parent.database_id, PROJ);
+  assert.equal(c.body.properties['이름'].title[0].text.content, '새 릴스');
+  assert.deepEqual(c.body.properties['단계'], { status: { name: '기획' } });
+  assert.deepEqual(c.body.properties['폴더'], { relation: [{ id: FID }] });
+  assert.deepEqual(c.body.properties['마감일'], { date: { start: '2027-01-03' } });
+  assert.deepEqual([r.body.name, r.body.stage, r.body.percent, r.body.done, r.body.url], ['새 릴스', '기획', 10, false, 'https://www.notion.so/new']);
+});
+
+test('addProject refuses empty names, bad dates and pages outside the folder DB', async () => {
+  const other = { id: 'e'.repeat(32), parent: { database_id: PROJ }, properties: {} };
+  const n = fakeWrite([fpage, other]);
+  assert.equal((await post({ action: 'addProject', folder: FID, name: ' ' }, n)).status, 400);
+  assert.equal((await post({ action: 'addProject', folder: FID, name: 'a', deadline: '내일' }, n)).status, 400);
+  assert.equal((await post({ action: 'addProject', folder: 'e'.repeat(32), name: 'a' }, n)).status, 403);
+  assert.equal((await post({ action: 'addProject', folder: '../x', name: 'a' }, n)).status, 400);
+  assert.equal(n.calls.filter((x) => x.method === 'POST').length, 0);
+});

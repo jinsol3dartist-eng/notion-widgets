@@ -173,3 +173,12 @@ test('updateTask puts a task into a project, clears it, and refuses non-project 
   r = await post({ action: 'updateTask', id: ID(1), project: 'nope' }, n);
   assert.equal(r.status, 400);
 });
+
+test('updateTask renames a task and refuses an empty name', async () => {
+  const n = fakeNotion([task(1, { name: 'a', date: '2026-12-10' })]);
+  let r = await post({ action: 'updateTask', id: ID(1), name: '  메일 보내기 ' }, n);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.name, '메일 보내기');
+  r = await post({ action: 'updateTask', id: ID(1), name: '   ' }, n);
+  assert.equal(r.status, 400);
+});
