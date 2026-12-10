@@ -5,7 +5,8 @@ const handler = require('../api/dayflow');
 const TASK = 'taskdb00000000000000000000000000';
 const LOG = 'logdb000000000000000000000000000';
 const PROJ = 'projdb0000000000000000000000000a';
-const ENV = { NOTION_TOKEN: 'tok', WIDGET_KEY: 'secret', TASK_DB_ID: TASK, HABIT_DB_ID: LOG, PROJECT_DB_ID: PROJ };
+const FOLD = 'folddb0000000000000000000000000a';
+const ENV = { NOTION_TOKEN: 'tok', WIDGET_KEY: 'secret', TASK_DB_ID: TASK, HABIT_DB_ID: LOG, PROJECT_DB_ID: PROJ, FOLDER_DB_ID: FOLD };
 const H = { 'x-widget-key': 'secret' };
 const ID = (n) => String(n).padStart(32, 'a');
 
@@ -156,7 +157,8 @@ test('GET lists unfinished projects and the project of each task', async () => {
     task(1, { name: '렌더', date: '2026-12-09', project: ID(50) }),
   ]);
   const r = await run({ method: 'GET', url: '/api/dayflow?date=2026-12-09', headers: H }, n);
-  assert.deepEqual(r.body.projects, [{ id: ID(50), name: '동문전' }]);
+  assert.deepEqual(r.body.projects, [{ id: ID(50), name: '동문전', folder: null }]);
+  assert.deepEqual(r.body.folders, []);
   assert.equal(r.body.tasks[0].project, ID(50));
 });
 
@@ -181,4 +183,15 @@ test('updateTask renames a task and refuses an empty name', async () => {
   assert.equal(r.body.name, '메일 보내기');
   r = await post({ action: 'updateTask', id: ID(1), name: '   ' }, n);
   assert.equal(r.status, 400);
+});
+
+test('GET tells each project its folder (name, color, icon) and lists folders', async () => {
+  const folder = { id: ID(70), parent: { database_id: FOLD }, icon: { type: 'emoji', emoji: '🧊' }, properties: {
+    '이름': { title: [{ plain_text: '3D · 블렌더' }] }, '색': { select: { name: '3D' } } } };
+  const pj = project(50, '동문전', '제작'); pj.properties['폴더'] = { relation: [{ id: ID(70) }] };
+  const n = fakeNotion([folder, pj, project(52, '혼자', '기획')]);
+  const r = await run({ method: 'GET', url: '/api/dayflow?date=2026-12-09', headers: H }, n);
+  const f = { id: ID(70), name: '3D · 블렌더', color: '3D', icon: '🧊' };
+  assert.deepEqual(r.body.folders, [f]);
+  assert.deepEqual(r.body.projects, [{ id: ID(50), name: '동문전', folder: ID(70) }, { id: ID(52), name: '혼자', folder: null }]);
 });

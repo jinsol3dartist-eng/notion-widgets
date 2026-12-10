@@ -42,6 +42,14 @@
   .t.pop{animation:pop .45s ease}
   @keyframes pop{from{transform:scale(.97);background:#FDF0EF}to{transform:none}}
 
+  .go{font-size:11.5px;color:var(--sub);background:var(--wash);border-radius:10px;padding:7px 10px;margin-bottom:8px;line-height:1.5}
+  .go b{font-weight:400;color:var(--usu)}
+  .t.fc{border-left:4px solid var(--fc);padding-left:6px}
+  .tg.pj{background:var(--fcb,#EFEDDF);color:var(--fct,#5E5B2C)}
+  .no{flex-shrink:0;font:700 13px "Gowun Batang",serif;color:var(--usu);min-width:16px;text-align:center}
+  .grp{display:flex;align-items:center;gap:6px;margin:8px 2px 4px;font:500 10px "IBM Plex Mono",monospace;color:var(--soldier)}
+  .grp:first-child{margin-top:0}
+  .grp small{color:var(--mute);font-size:9px}
   .sec{display:flex;align-items:center;gap:6px;margin:12px 2px 6px;font:500 9.5px "IBM Plex Mono",monospace;letter-spacing:.12em;color:var(--mute);cursor:default;user-select:none}
   .sec::after{content:"";flex:1;height:1px;background:var(--line)}
   .sec.fold{cursor:pointer}
@@ -61,7 +69,7 @@
     <div class="head"><span class="sub">오늘 할 일</span><span class="mono" id="date"></span></div>
     <div class="prog"><div class="track"><div class="fill" id="fill"></div></div><span id="pct">0/0</span></div>
     <div class="cheer" id="cheer" hidden><img src="bunny.png" alt="">오늘 할 일 끝! 수고했어요 ♡</div>
-    <form class="new" id="new"><input id="inp" maxlength="100" placeholder="+ 할 일 적고 Enter" aria-label="새 할 일" autocomplete="off"><button type="submit">ADD</button></form>
+    <div class="go">✍️ 새 할 일은 <b>DAY-FLOW ① 적기</b>에서 적고, ⑤ 시간표 순서대로 여기서 하나씩 끝내요</div>
     <div class="list" id="list"></div>
     <div id="doneBox"></div>
     <div class="study" id="study"></div>
@@ -73,7 +81,12 @@
 const { KEY, $, ymd, api, status, el } = KIT;
 const LS = 'today-v1';
 let today = ymd(new Date());
-let TASKS = [], STUDY = [], PROJ = {}, showDone = false, JUST = null;
+let TASKS = [], STUDY = [], PROJ = {}, FOLD = {}, showDone = false, JUST = null;
+const QUADS = ['긴급·중요', '중요', '긴급', '나중에'];
+const SLOTS = [['오전', '☀︎', '~ 13시'], ['오후', '◐', '13 ~ 18시'], ['밤', '☾', '18시 ~']];
+const FCOLOR = { '3D': ['#E2A9A7', '#FBEAE9', '#8A4F4D'], '영상': ['#B97D7B', '#F3DEDD', '#6E3F3D'], '기획': ['#B9AC9F', '#F1ECE6', '#5E5248'], '개발': ['#928E5E', '#EEEDDF', '#4E4C22'] };
+// DAY-FLOW ④와 같은 순서 규칙: 정한 순서(1000번대) → 네 칸 순서
+const rank = t => (t.order ?? 0) >= 1000 ? t.order : 100000 + (QUADS.indexOf(t.quadrant) + 1 || 9) * 1000 + (t.order ?? 999);
 const tomorrow = () => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + 1); return ymd(d); };
 const local = !KEY;
 const saveLocal = () => { if (local) localStorage.setItem(LS, JSON.stringify(TASKS)); };
@@ -91,11 +104,20 @@ function render(){
   $('fill').style.width = c.total ? (c.done / c.total * 100) + '%' : '0%';
   $('cheer').hidden = !(c.total && c.done === c.total);
 
-  const open = TASKS.filter(t => !t.done).sort((a, b) => (a.date && a.date < today ? 0 : 1) - (b.date && b.date < today ? 0 : 1));
+  const open = TASKS.filter(t => !t.done);
   const done = TASKS.filter(t => t.done && t.date === today);
   const list = $('list'); list.innerHTML = '';
-  if (!open.length) list.append(el('div', 'empty', done.length ? '남은 일이 없어요 🌷' : '오늘 할 일을 위에 적어 보세요'));
-  open.forEach(t => list.append(row(t)));
+  if (!open.length) list.append(el('div', 'empty', done.length ? '남은 일이 없어요 🌷' : 'DAY-FLOW에서 오늘 할 일을 적어 보세요'));
+  // ⑤ 시간표 순서대로: 오전 → 오후 → 밤 → 아직 시간표 밖
+  let no = 0;
+  const groups = [...SLOTS.map(([s, ic, rg]) => [ic + ' ' + s, rg, open.filter(t => t.slot === s).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9))]),
+    ['시간표 밖', '정한 순서대로', open.filter(t => !SLOTS.some(([s]) => s === t.slot)).sort((a, b) => rank(a) - rank(b))]];
+  const hasSlots = groups.slice(0, 3).some(g => g[2].length);
+  groups.forEach(([name, hint, items]) => {
+    if (!items.length) return;
+    if (hasSlots) { const g = el('div', 'grp', name + ' '); g.append(el('small', null, hint)); list.append(g); }
+    items.forEach(t => list.append(row(t, ++no)));
+  });
 
   const db = $('doneBox'); db.innerHTML = '';
   if (done.length) {
@@ -112,14 +134,20 @@ function render(){
   }
 }
 
-function row(t){
+function row(t, no){
   const r = el('div', 't' + (t.done ? ' done' : '') + (t.id === JUST ? ' pop' : ''));
+  const pj = t.project && PROJ[t.project];
+  if (pj) {
+    const [c, b, tc] = FCOLOR[FOLD[pj.folder]?.color] || ['#C9BFB5', '#F3EFEA', '#6B6058'];
+    r.classList.add('fc'); r.style.setProperty('--fc', c); r.style.setProperty('--fcb', b); r.style.setProperty('--fct', tc);
+  }
   const ck = el('button', 'ck'); ck.type = 'button'; ck.setAttribute('aria-label', t.done ? '완료 취소' : '완료');
   ck.onclick = () => toggle(t);
   const tx = el('span', 'tx', t.name); tx.title = '눌러서 고치기';
   tx.onclick = () => edit(t, tx);
+  if (no) r.append(el('span', 'no', String(no)));
   r.append(ck, tx);
-  if (t.project && PROJ[t.project]) r.append(el('span', 'tg pj', PROJ[t.project]));
+  if (pj) r.append(el('span', 'tg pj', pj.name));
   if (!t.done && t.date && t.date < today) r.append(el('span', 'tg old', t.date.slice(5).replace('-', '/') + ' 밀림'));
   const acts = el('span', 'acts');
   if (!t.done) { const b = el('button', null, '→'); b.type = 'button'; b.title = '내일로 미루기'; b.setAttribute('aria-label', '내일로 미루기'); b.onclick = () => postpone(t); acts.append(b); }
@@ -143,12 +171,6 @@ async function persist(fn, failMsg){
   if (local) return;
   try { await fn(); status('notion · 할 일 + 오늘 공부'); }
   catch(e){ status('notion · 저장 안 됨', failMsg + ' · ' + e.message); pull(); }
-}
-async function add(name){
-  name = name.trim(); if (!name) return;
-  const t = { id: 'tmp' + Date.now(), name, done: false, date: today, project: null };
-  TASKS.push(t); JUST = t.id; render(); JUST = null;
-  await persist(async () => { const real = await api('dayflow', 'POST', { action: 'addTask', name, date: today }, '할 일 DB'); Object.assign(t, real); }, '추가 실패');
 }
 async function toggle(t){
   t.done = !t.done;
@@ -188,7 +210,6 @@ async function toggleStudy(s){
   catch(e){ status('notion · 저장 안 됨', e.message); pull(); }
 }
 
-$('new').onsubmit = (e) => { e.preventDefault(); const i = $('inp'); const v = i.value; i.value = ''; add(v); i.focus(); };
 
 async function pull(){
   today = ymd(new Date());
@@ -203,7 +224,8 @@ async function pull(){
       api('study?date=' + today, 'GET', null, '데일리 과제 DB').catch(() => ({ items: [] })),   // 공부 DB가 없어도 할 일은 보여요
     ]);
     TASKS = d.tasks.filter(t => (t.name || '').trim()); STUDY = s.items || [];   // 이름 없는 빈 페이지는 숨김
-    PROJ = Object.fromEntries((d.projects || []).map(p => [p.id, p.name]));
+    PROJ = Object.fromEntries((d.projects || []).map(p => [p.id, p]));
+    FOLD = Object.fromEntries((d.folders || []).map(f => [f.id, f]));
     render(); status('notion · 할 일 + 오늘 공부');
   } catch(e){ status('notion · 연결 안 됨', e.message); }
 }

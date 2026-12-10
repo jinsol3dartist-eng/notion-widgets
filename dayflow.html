@@ -10,7 +10,7 @@
 <style>
   :root{
     --fog:#DDD3C9; --berry:#ECC4C3; --usu:#B97D7B; --meadow:#928E5E; --soldier:#575527;
-    --paper:#FFFDFB; --ink:#3E3631; --sub:#8A7F76; --line:#E9E1D9; --wash:#F6F1EC;
+    --paper:#FFFDFB; --ink:#3E3631; --sub:#8A7F76; --line:#E9E1D9; --wash:#F6F1EC; --mute:#B5AAA0;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:transparent}
@@ -121,12 +121,67 @@
   .stats{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
   .stat{font:500 10px "IBM Plex Mono",monospace;color:var(--sub);background:var(--wash);border-radius:8px;padding:4px 8px}
 
+  /* 단계 표시줄 ①~⑤ */
+  .steps{display:flex;align-items:stretch;gap:4px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
+  .steps::-webkit-scrollbar{display:none}
+  .step{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:7px 10px;cursor:pointer;font-size:12.5px;color:var(--sub);position:relative;white-space:nowrap}
+  .step i{font:600 10px "IBM Plex Mono",monospace;font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--wash);color:var(--sub)}
+  .step small{font:500 9.5px "IBM Plex Mono",monospace;color:var(--usu);min-width:0}
+  .step:hover{background:var(--wash)}
+  .step[aria-selected="true"]{border-color:var(--usu);color:var(--ink);background:#FDF6F5;box-shadow:0 0 0 2px #F6E2E1}
+  .step[aria-selected="true"] i{background:var(--usu);color:#fff}
+  .step.rv{flex:0 0 auto;font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.06em}
+  .step:not(.rv)+.step:not(.rv)::before{content:"";position:absolute;left:-5px;top:50%;width:6px;height:1px;background:var(--fog)}
+  .lead{font-size:12px;color:var(--sub);margin:-2px 2px 10px;line-height:1.5}
+  .lead b{color:var(--ink);font-weight:400;background:linear-gradient(transparent 60%,#F6E2E1 60%)}
+  .next{display:flex;justify-content:flex-end;margin-top:10px}
+  .next .btn{background:#FDF6F5;border-color:#F0D3D2;color:var(--usu)}
+
+  /* ① 적기 */
+  .bigadd{display:flex;gap:6px;margin-bottom:10px}
+  .bigadd input{flex:1;min-width:0;border:1.5px dashed #E2D3CC;border-radius:14px;padding:11px 14px;font-size:14.5px;outline:none;background:#fff}
+  .bigadd input:focus{border-style:solid;border-color:var(--berry);box-shadow:0 0 0 3px #FBEDEC}
+  .bigadd .btn{border-radius:14px;padding:0 16px;background:var(--usu);border-color:var(--usu);color:#fff}
+  .dump{display:flex;flex-wrap:wrap;gap:6px}
+  .dump .chip{flex:0 1 auto;flex-wrap:nowrap;max-width:100%}
+  .dump .chip .tx{flex:0 1 auto}
+  @media (max-width:700px){.step small{display:none}.step{padding:6px 8px}}
+
+  /* 폴더 색: 카드 왼쪽 띠 + 프로젝트 꼬리표 */
+  .chip.fc{border-left:4px solid var(--fc);padding-left:5px;background:#fff}
+  .chip.fc .pjt{color:var(--fct);background:var(--fcb);border-radius:999px;padding:1px 7px}
+  .chip.fc .pjt::before{content:""}
+
+  /* ② 폴더 */
+  .fold{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start}
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .fcard{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+  .fcard .fh{display:flex;align-items:center;gap:7px;padding:8px 10px;background:var(--fcb);color:var(--fct);font-size:13px}
+  .fcard .fh .mini{position:relative;width:22px;height:16px;flex-shrink:0}
+  .fcard .fh .mini::before{content:"";position:absolute;left:0;top:0;width:45%;height:5px;border-radius:3px 3px 0 0;background:var(--fc)}
+  .fcard .fh .mini::after{content:"";position:absolute;left:0;right:0;top:3px;bottom:0;border-radius:2px 4px 4px 4px;background:var(--fc)}
+  .fcard .fh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prow{padding:6px 8px 8px;border-top:1px dashed var(--line)}
+  .prow:first-of-type{border-top:0}
+  .prow h6{font:500 10px "IBM Plex Mono",monospace;color:var(--sub);margin:0 2px 5px;display:flex;gap:4px}
+  .prow h6 b{font-weight:500;color:var(--ink)}
+  .prow .drop{min-height:30px;border:1px dashed transparent;border-radius:9px;padding:2px}
+  .prow .drop .empty{padding:4px 0;font-size:10.5px}
+  .fcard .none{font-size:11px;color:var(--mute);padding:8px 10px}
+
+  /* ④ 순서 */
+  .olist .chip{padding:7px 8px}
+  .olist .chip .num{font:700 15px "Gowun Batang",serif;min-width:22px;text-align:center;color:var(--usu)}
+
   [hidden]{display:none!important}
 
   @media (max-width:560px){
     body{padding:4px}
     .body{padding:12px 10px}
     .matrix{grid-template-columns:1fr}
+    .fold{grid-template-columns:1fr}
+    .step{padding:6px 8px;font-size:12px}
+    .step small{display:none}
     .flow{grid-template-columns:1fr}
     .review{grid-template-columns:1fr;justify-items:center}
     .rv{width:100%}
@@ -142,29 +197,54 @@
     <div class="head">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sub" id="subT">오늘의 흐름</span>
         <span class="dnav"><button id="dPrev" aria-label="전날">‹</button><span class="date" id="date"></span><button id="dNext" aria-label="다음날">›</button><button class="back" id="dBack" hidden>오늘로</button></span></div>
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="matrix" aria-selected="true">MATRIX</button>
-        <button class="tab" role="tab" data-tab="flow" aria-selected="false">FLOW</button>
-        <button class="tab" role="tab" data-tab="review" aria-selected="false">REVIEW</button>
-      </div>
     </div>
+    <nav class="steps" role="tablist" aria-label="하루 정리 단계">
+      <button class="step" role="tab" data-tab="write" aria-selected="true"><i>1</i>적기<small id="c1"></small></button>
+      <button class="step" role="tab" data-tab="folder" aria-selected="false"><i>2</i>폴더<small id="c2"></small></button>
+      <button class="step" role="tab" data-tab="matrix" aria-selected="false"><i>3</i>네 칸<small id="c3"></small></button>
+      <button class="step" role="tab" data-tab="order" aria-selected="false"><i>4</i>순서<small id="c4"></small></button>
+      <button class="step" role="tab" data-tab="flow" aria-selected="false"><i>5</i>시간표<small id="c5"></small></button>
+      <button class="step rv" role="tab" data-tab="review" aria-selected="false">회고</button>
+    </nav>
+
+    <section id="write">
+      <p class="lead"><b>순서는 신경 쓰지 말고</b> 떠오르는 대로 다 적어요.</p>
+      <form id="addForm" class="bigadd"><input id="newTask" placeholder="+ 할 일 적고 Enter" maxlength="100" autocomplete="off" aria-label="새 할 일"><button class="btn">ADD</button></form>
+      <div class="dump" id="dump"></div>
+      <div class="next"><button class="btn" data-go="folder">다 적었어요 → ② 폴더</button></div>
+    </section>
+
+    <section id="folder" hidden>
+      <p class="lead"><b>업무에 속한 일</b>만 프로젝트로 끌어 넣어요. 카드에 폴더 색이 입혀져요. 개인 일은 그대로 둬도 돼요.</p>
+      <div class="fold">
+        <div class="card"><h4>폴더 없는 일 <span class="n" id="looseN"></span></h4><div class="drop" data-drop="p:" id="loose"></div><div class="hint">끌어서 옮기기 · 우클릭·꾹 눌러도 돼요</div></div>
+        <div class="fgrid" id="fgrid"></div>
+      </div>
+      <div class="next"><button class="btn" data-go="matrix">③ 네 칸으로 →</button></div>
+    </section>
 
     <section id="matrix">
       <div class="matrix">
         <div class="card inbox">
-          <h4>오늘 할 일 <span class="n" id="inboxN"></span></h4>
-          <form id="addForm"><input id="newTask" placeholder="+ 할 일 적기" maxlength="100"><button class="btn">ADD</button></form>
+          <h4>분류 전 <span class="n" id="inboxN"></span></h4>
           <div class="drop" data-drop="q:" id="inbox"></div>
-          <div class="hint">우클릭·꾹 누르기 → 프로젝트에 넣기</div>
+          <div class="hint">중요하고 급한 정도에 따라 오른쪽 칸으로</div>
         </div>
         <div class="quads" id="quads"></div>
       </div>
+      <div class="next"><button class="btn" data-go="order">④ 순서 정하기 →</button></div>
+    </section>
+
+    <section id="order" hidden>
+      <p class="lead">네 칸을 보면서 <b>할 순서</b>를 정해요. 위에 있을수록 먼저 해요. 끌거나 ▲▼로 옮겨요.</p>
+      <div class="card"><h4>할 순서 <span class="n" id="orderN"></span></h4><div class="drop olist" data-drop="o:" id="olist"></div></div>
+      <div class="next"><button class="btn" data-go="flow">⑤ 시간표에 넣기 →</button></div>
     </section>
 
     <section id="flow" hidden>
       <div class="flow" id="slots"></div>
       <div class="card tray">
-        <h4>배치 전 · 분류한 일 <span class="n" id="trayN"></span></h4>
+        <h4>배치 전 · ④에서 정한 순서 <span class="n" id="trayN"></span></h4>
         <div class="drop" data-drop="s:" id="tray"></div>
       </div>
     </section>
@@ -199,6 +279,10 @@ const QHINT = ['중요 · 급함', '중요 · 여유', '덜 중요 · 급함', '
 const QEMPTY = ['오늘 꼭 끝낼 일', '시간 정해 두고 할 일', '짧게 해치울 일', '안 해도 괜찮은 일'];
 const SRANGE = { '오전': '~ 13시', '오후': '13 ~ 18시', '밤': '18시 ~' };
 const LOCAL_MOODS = ['좋음', '보통', '피곤', '설렘', '우울'];
+// 폴더 '색' 값 → [띠 색, 꼬리표 바탕, 꼬리표 글자]
+const FCOLOR = { '3D': ['#E2A9A7', '#FBEAE9', '#8A4F4D'], '영상': ['#B97D7B', '#F3DEDD', '#6E3F3D'], '기획': ['#B9AC9F', '#F1ECE6', '#5E5248'], '개발': ['#928E5E', '#EEEDDF', '#4E4C22'] };
+const FDEFAULT = ['#C9BFB5', '#F3EFEA', '#6B6058'];
+const STEPS = ['write', 'folder', 'matrix', 'order', 'flow', 'review'];
 const LKEY = 'dayflow-v1';
 const WKEY = new URLSearchParams(location.hash.slice(1)).get('k');
 const DB = !!WKEY;
@@ -209,7 +293,7 @@ let today = ymd(new Date());   // 보고 있는 날 (‹ › 로 바뀜)
 let moved = false;              // 다른 날로 옮겨 봤는지
 const realToday = () => ymd(new Date());
 const shift = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
-let S = { tasks: [], review: { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
+let S = { tasks: [], review: { line: '', mood: null }, moods: LOCAL_MOODS, projects: [], folders: [] };
 
 function status(t, err){ $('url').textContent = t; $('msg').textContent = err || ''; }
 
@@ -227,7 +311,7 @@ function loadLocal(){
   ALL.tasks ||= []; ALL.reviews ||= {};
   // 지난 날의 끝낸 일은 숨기고, 못 끝낸 일은 밀린 일로 남긴다
   const tasks = ALL.tasks.filter(t => t.date === today || (!t.done && (!t.date || t.date < today)));
-  return { tasks, review: ALL.reviews[today] || { line: '', mood: null }, moods: LOCAL_MOODS, projects: [] };
+  return { tasks, review: ALL.reviews[today] || { line: '', mood: null }, moods: LOCAL_MOODS, projects: [], folders: [] };
 }
 function saveLocal(){
   ALL.reviews[today] = S.review;
@@ -250,13 +334,21 @@ async function pull(force){
   status('notion · 불러오는 중…');
   try {
     const d = await api('GET', null, '?date=' + today);
-    S = { tasks: d.tasks, review: d.review, moods: d.moods.length ? d.moods : LOCAL_MOODS, projects: d.projects || [] };
+    S = { tasks: d.tasks.filter(t => (t.name || '').trim()), review: d.review, moods: d.moods.length ? d.moods : LOCAL_MOODS, projects: d.projects || [], folders: d.folders || [] };
     status('notion · 할 일 + 하루 기록'); render();
   } catch(e){ status('notion · 연결 안 됨', e.message); }
 }
 
 // ── 할 일 바꾸기 ──
 const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name);
+// ④에서 정한 순서는 '순서' 1000번대로 저장. 아직 안 정한 일은 네 칸 순서(지금 바로 → 내려놓기)대로 뒤에 선다.
+const RANKED = 1000;
+const rank = t => (t.order ?? 0) >= RANKED ? t.order : 100000 + QUADS.indexOf(t.quadrant) * 1000 + (t.order ?? 999);
+const byRank = (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name);
+const toOrder = () => S.tasks.filter(t => !t.done && t.quadrant && !t.slot).sort(byRank);
+const projectOf = t => t.project && S.projects.find(p => p.id === t.project);
+const folderOf = t => { const p = projectOf(t); return p && p.folder && S.folders.find(f => f.id === p.folder); };
+const colorsOf = f => (f && FCOLOR[f.color]) || FDEFAULT;
 function patchTask(t, fields){
   if (t.date !== today && ('quadrant' in fields || 'slot' in fields || fields.done)) fields.date = today; // 오늘로 가져온 밀린 일
   Object.assign(t, fields);
@@ -266,6 +358,21 @@ async function moveTask(id, zone, index){
   const t = S.tasks.find(x => x.id === id); if (!t) return;
   const [kind, val] = zone.split(':');
   const value = val || null;
+  if (kind === 'p') return setProject(t, value);                 // ② 폴더(프로젝트)에 넣기
+  if (kind === 'o' || (kind === 's' && !value)) {                // ④ 순서 · ⑤ 배치 전으로 돌려놓기
+    if (!t.quadrant) return status($('url').textContent, '먼저 ③ 네 칸에 넣어 주세요');
+    const list = toOrder().filter(x => x !== t);
+    list.splice(Math.min(index, list.length), 0, t);
+    const changes = [];
+    list.forEach((x, i) => {
+      const f = {};
+      if (x === t && t.slot) f.slot = null;
+      if (x.order !== RANKED + i) f.order = RANKED + i;
+      if (Object.keys(f).length) changes.push([x, patchTask(x, f)]);
+    });
+    render();
+    return persist(async () => { for (const [x, f] of changes) await api('POST', { action: 'updateTask', id: x.id, ...f }); }, '순서 저장 실패');
+  }
   const key = kind === 'q' ? 'quadrant' : 'slot';
   const list = S.tasks.filter(x => x.id !== id && x[key] === value && (kind === 'q' ? !x.done : true)).sort(byOrder);
   list.splice(Math.min(index, list.length), 0, t);
@@ -314,7 +421,9 @@ $('addForm').onsubmit = async e => {
 function chip(t, opts = {}){
   const qi = QUADS.indexOf(t.quadrant);
   const el = document.createElement('div');
-  el.className = 'chip' + (qi >= 0 ? ' q' + qi : '') + (t.done ? ' done' : '') + (t.project ? ' pj' : '');
+  const fo = folderOf(t), pjx = projectOf(t);
+  el.className = 'chip' + (qi >= 0 ? ' q' + qi : '') + (t.done ? ' done' : '') + (pjx ? ' fc' : '');
+  if (pjx) { const [c, b, tc] = colorsOf(fo); el.style.setProperty('--fc', c); el.style.setProperty('--fcb', b); el.style.setProperty('--fct', tc); }
   el.dataset.id = t.id;
   const grip = document.createElement('span'); grip.className = 'grip'; grip.textContent = '⋮⋮'; grip.title = '끌어서 옮기기';
   el.appendChild(grip);
@@ -325,14 +434,17 @@ function chip(t, opts = {}){
   if (opts.num) { const n = document.createElement('span'); n.className = 'num'; n.textContent = opts.num; el.appendChild(n); }
   const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = t.name; el.appendChild(tx);
   if (t.date && t.date < today) { const o = document.createElement('span'); o.className = 'old'; o.textContent = t.date.slice(5).replace('-', '/'); o.title = '밀린 일'; el.appendChild(o); }
-  const pj = t.project && S.projects.find(p => p.id === t.project);
-  if (pj) { const g = document.createElement('span'); g.className = 'pjt'; g.textContent = pj.name; g.title = pj.name; el.appendChild(g); }
+  if (pjx && !opts.noPj) { const g = document.createElement('span'); g.className = 'pjt'; g.textContent = pjx.name; g.title = (fo ? fo.name + ' · ' : '') + pjx.name; el.appendChild(g); }
   if (opts.tag && qi >= 0) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = QNAME[t.quadrant]; g.title = t.quadrant; el.appendChild(g); }
   // 마우스를 올리면 나오는 빠른 버튼
   const acts = document.createElement('span'); acts.className = 'acts';
   const act = (sym, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = sym; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; acts.appendChild(b); };
   if (!opts.check) act('✓', '완료', () => toggleDone(t));
-  if (opts.zone) act('▲', '맨 위로', () => moveTask(t.id, opts.zone, 0));
+  if (opts.zone === 'o:') {
+    const i = toOrder().indexOf(t);
+    if (i > 0) act('▲', '한 칸 위로', () => moveTask(t.id, 'o:', i - 1));
+    act('▼', '한 칸 아래로', () => moveTask(t.id, 'o:', i + 1));
+  } else if (opts.zone && !opts.zone.startsWith('p:')) act('▲', '맨 위로', () => moveTask(t.id, opts.zone, 0));
   if (opts.zone && opts.zone.startsWith('s:') && t.slot) act('↩', '배치 전으로', () => moveTask(t.id, 's:', 0));
   if (!t.done) act('→', '내일로 미루기', () => postpone(t));
   act('✕', '지우기', () => removeTask(t));
@@ -357,6 +469,41 @@ function render(){
   $('dBack').hidden = today === rt;
   $('subT').textContent = today === rt ? '오늘의 흐름' : today < rt ? '지난 흐름' : '미리 보는 흐름';
   const open = S.tasks.filter(t => !t.done);
+
+  // ① 적기: 오늘 적은 일 전부
+  const dump = $('dump'); dump.innerHTML = '';
+  if (!open.length) { const e = document.createElement('div'); e.className = 'empty'; e.style.width = '100%'; e.textContent = '머릿속에 있는 걸 전부 꺼내 보세요 ✍️'; dump.appendChild(e); }
+  open.slice().sort((a, b) => (a.date || '') < (b.date || '') ? -1 : 0).forEach(t => dump.appendChild(chip(t, {})));
+
+  // ② 폴더
+  const loose = open.filter(t => !projectOf(t));
+  fill($('loose'), loose, { zone: 'p:' }, '모두 폴더에 들어갔어요 🌷');
+  $('looseN').textContent = loose.length || '';
+  const fg = $('fgrid'); fg.innerHTML = '';
+  const groups = S.folders.map(f => ({ f, projects: S.projects.filter(p => p.folder === f.id) }));
+  const orphan = S.projects.filter(p => !p.folder || !S.folders.some(f => f.id === p.folder));
+  if (orphan.length) groups.push({ f: { id: '', name: '폴더 밖 프로젝트', color: null }, projects: orphan });
+  if (!DB) { const n = document.createElement('div'); n.className = 'empty'; n.textContent = '노션에 연결하면 폴더와 프로젝트가 여기 보여요'; fg.appendChild(n); }
+  else if (!groups.length) { const n = document.createElement('div'); n.className = 'empty'; n.textContent = '진행 중인 프로젝트가 없어요 · FOLDERS 위젯에서 폴더 안에 프로젝트를 만들어요'; fg.appendChild(n); }
+  groups.forEach(({ f, projects }) => {
+    const [c, b, tc] = colorsOf(f);
+    const card = document.createElement('div'); card.className = 'fcard';
+    card.style.setProperty('--fc', c); card.style.setProperty('--fcb', b); card.style.setProperty('--fct', tc);
+    const h = document.createElement('div'); h.className = 'fh';
+    const mini = document.createElement('i'); mini.className = 'mini';
+    const nm = document.createElement('span'); nm.textContent = (f.icon && !/^http/.test(f.icon) ? f.icon + ' ' : '') + f.name;
+    h.append(mini, nm); card.appendChild(h);
+    if (!projects.length) { const n = document.createElement('div'); n.className = 'none'; n.textContent = '진행 중인 프로젝트가 없어요'; card.appendChild(n); }
+    projects.forEach(p => {
+      const items = open.filter(t => t.project === p.id);
+      const row = document.createElement('div'); row.className = 'prow';
+      const h6 = document.createElement('h6'); const bb = document.createElement('b'); bb.textContent = p.name; h6.append('▸ ', bb, items.length ? ` · ${items.length}` : '');
+      const box = document.createElement('div'); box.className = 'drop'; box.dataset.drop = 'p:' + p.id;
+      fill(box, items, { zone: 'p:' + p.id, noPj: true }, '여기로 끌어요');
+      row.append(h6, box); card.appendChild(row);
+    });
+    fg.appendChild(card);
+  });
 
   // MATRIX
   const inbox = open.filter(t => !t.quadrant).sort(byOrder);
@@ -385,9 +532,26 @@ function render(){
     items.forEach(t => box.appendChild(chip(t, { check: true, tag: true, zone: 's:' + s, num: ++num })));
     c.appendChild(box); slots.appendChild(c);
   });
-  const tray = open.filter(t => t.quadrant && !t.slot).sort((a, b) => QUADS.indexOf(a.quadrant) - QUADS.indexOf(b.quadrant) || byOrder(a, b));
-  fill($('tray'), tray, { tag: true }, 'MATRIX에서 분류한 일이 여기 모여요 · 지금 바로 칸이 맨 위');
-  $('trayN').textContent = tray.length || '';
+  // ④ 순서
+  const ord = toOrder();
+  const ol = $('olist'); ol.innerHTML = '';
+  if (!ord.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = '③ 네 칸에 넣은 일이 여기 한 줄로 서요'; ol.appendChild(e); }
+  ord.forEach((t, i) => ol.appendChild(chip(t, { tag: true, zone: 'o:', num: i + 1 })));
+  $('orderN').textContent = ord.length || '';
+
+  // ⑤ 배치 전: ④ 순서 그대로
+  const tray = $('tray'); tray.innerHTML = '';
+  if (!ord.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = '④에서 순서를 정한 일이 여기 모여요'; tray.appendChild(e); }
+  ord.forEach((t, i) => tray.appendChild(chip(t, { tag: true, num: i + 1 })));
+  $('trayN').textContent = ord.length || '';
+
+  // 단계 표시줄 숫자: 그 단계에서 아직 남은 일
+  const unq = open.filter(t => !t.quadrant).length;
+  $('c1').textContent = open.length ? open.length + '개' : '';
+  $('c2').textContent = loose.length && DB ? '남음 ' + loose.length : '';
+  $('c3').textContent = unq ? '남음 ' + unq : '';
+  $('c4').textContent = ord.length ? ord.length + '개' : '';
+  $('c5').textContent = ord.length ? '남음 ' + ord.length : '';
 
   // REVIEW
   const todays = S.tasks.filter(t => t.date === today || !t.done);
@@ -413,14 +577,21 @@ function closeMenu(){ menu?.remove(); menu = null; }
 function openMenu(t, x, y){
   closeMenu();
   menu = document.createElement('div'); menu.className = 'menu'; menu.setAttribute('role', 'menu');
-  const h = document.createElement('h5'); h.textContent = 'PROJECT · 프로젝트에 넣기'; menu.appendChild(h);
+  const h = document.createElement('h5'); h.textContent = 'FOLDER · 폴더에 넣기'; menu.appendChild(h);
   if (!DB) { const n = document.createElement('div'); n.className = 'none'; n.textContent = '노션에 연결하면 프로젝트를 고를 수 있어요'; menu.appendChild(n); }
   else if (!S.projects.length) { const n = document.createElement('div'); n.className = 'none'; n.textContent = '진행 중인 프로젝트가 없어요. (프로젝트 DB에 위젯 연결이 필요할 수도 있어요)'; menu.appendChild(n); }
-  S.projects.forEach(p => {
-    const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.textContent = p.name;
-    b.setAttribute('aria-checked', t.project === p.id);
-    b.onclick = () => { closeMenu(); setProject(t, t.project === p.id ? null : p.id); };
-    menu.appendChild(b);
+  const byF = [...S.folders.map(f => [f, S.projects.filter(p => p.folder === f.id)]), [null, S.projects.filter(p => !p.folder || !S.folders.some(f => f.id === p.folder))]];
+  byF.forEach(([f, ps]) => {
+    if (!ps.length) return;
+    const g = document.createElement('div'); g.className = 'none'; g.style.cssText = 'padding:6px 8px 2px;display:flex;align-items:center;gap:6px';
+    const dot = document.createElement('i'); dot.style.cssText = `width:9px;height:9px;border-radius:3px;background:${colorsOf(f)[0]}`;
+    g.append(dot, f ? f.name : '폴더 밖'); menu.appendChild(g);
+    ps.forEach(p => {
+      const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.textContent = p.name; b.style.paddingLeft = '22px';
+      b.setAttribute('aria-checked', t.project === p.id);
+      b.onclick = () => { closeMenu(); setProject(t, t.project === p.id ? null : p.id); };
+      menu.appendChild(b);
+    });
   });
   if (t.project) { const b = document.createElement('button'); b.textContent = '프로젝트에서 빼기'; b.style.color = 'var(--sub)'; b.onclick = () => { closeMenu(); setProject(t, null); }; menu.appendChild(b); }
   document.body.appendChild(menu);
@@ -441,12 +612,16 @@ $('line').addEventListener('input', () => { clearTimeout(lineTimer); lineTimer =
 $('line').addEventListener('blur', () => { clearTimeout(lineTimer); if ($('line').value.trim() !== (S.review.line || '')) setReview({ line: $('line').value.trim() }); });
 
 // ── 탭 ──
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['matrix', 'flow', 'review'].forEach(id => $(id).hidden = id !== b.dataset.tab);
-  try { sessionStorage.setItem('dayflow-tab', b.dataset.tab); } catch(e) {}
-});
-try { const t = sessionStorage.getItem('dayflow-tab'); if (t) document.querySelector(`.tab[data-tab="${t}"]`)?.click(); } catch(e) {}
+function showStep(name){
+  if (!STEPS.includes(name)) name = 'write';
+  document.querySelectorAll('.step').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === name));
+  STEPS.forEach(id => $(id).hidden = id !== name);
+  try { sessionStorage.setItem('dayflow-step', name); } catch(e) {}
+  if (name === 'write') setTimeout(() => $('newTask').focus({ preventScroll: true }), 0);
+}
+document.querySelectorAll('.step').forEach(b => b.onclick = () => showStep(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => showStep(b.dataset.go));
+try { showStep(sessionStorage.getItem('dayflow-step') || 'write'); } catch(e) { showStep('write'); }
 
 // ── 끌어서 옮기기 (마우스·터치 공통) ──
 let drag = null;

@@ -12,6 +12,7 @@ const { guard, readBody, send, fail } = require('./_http');
 const TASK_DB = '431b72e6c0e08159b3f9e48411558ec2'; // ✅ 할 일
 const LOG_DB = '431b72e6c0e08105ab4cc549b85eb4f8';  // 📸 하루 기록
 const PROJECT_DB = '431b72e6c0e0813587b7e2bfd62e1a6d'; // 🎬 프로젝트
+const FOLDER_DB = '431b72e6c0e0818cb063c9fd62b4d9a2';  // 📁 폴더
 const QUADRANTS = ['긴급·중요', '중요', '긴급', '나중에'];
 const SLOTS = ['오전', '오후', '밤'];
 const P = { name: '이름', done: '완료', date: '날짜', quadrant: '사분면', slot: '시간대', order: '순서', project: '프로젝트' };
@@ -67,7 +68,7 @@ function taskProps(fields) {
 
 function makeDayflow(token, fetchImpl, ids = {}) {
   const call = makeCall(token, fetchImpl);
-  const taskDb = ids.taskDb || TASK_DB, logDb = ids.logDb || LOG_DB, projectDb = ids.projectDb || PROJECT_DB;
+  const taskDb = ids.taskDb || TASK_DB, logDb = ids.logDb || LOG_DB, projectDb = ids.projectDb || PROJECT_DB, folderDb = ids.folderDb || FOLDER_DB;
 
   async function queryAll(db, body) {
     const out = [];
@@ -94,7 +95,23 @@ function makeDayflow(token, fetchImpl, ids = {}) {
       const pages = await queryAll(projectDb, { sorts: [{ timestamp: 'created_time', direction: 'ascending' }] });
       return pages
         .filter((pg) => (pg.properties?.['단계']?.status?.name || pg.properties?.['단계']?.select?.name) !== '완료')
-        .map((pg) => ({ id: pg.id, name: text(pg.properties?.['이름']?.title) }));
+        .map((pg) => ({ id: pg.id, name: text(pg.properties?.['이름']?.title), folder: pg.properties?.['폴더']?.relation?.[0]?.id || null }));
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 404 || e.status === 403)) return [];
+      throw e;
+    }
+  }
+
+  // 폴더 목록(이름·색·아이콘). 폴더 DB가 연결 안 됐으면 빈 목록.
+  async function listFolders() {
+    try {
+      const pages = await queryAll(folderDb, { sorts: [{ timestamp: 'created_time', direction: 'ascending' }] });
+      return pages.map((pg) => ({
+        id: pg.id,
+        name: text(pg.properties?.['이름']?.title),
+        color: pg.properties?.['색']?.select?.name || null,
+        icon: pg.icon?.type === 'emoji' ? pg.icon.emoji : pg.icon?.external?.url || pg.icon?.file?.url || null,
+      }));
     } catch (e) {
       if (e instanceof HttpError && (e.status === 404 || e.status === 403)) return [];
       throw e;
@@ -117,7 +134,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
 
   async function getDay(date) {
     checkDate(date);
-    const [tasks, log, logSchema, projects] = await Promise.all([
+    const [tasks, log, logSchema, projects, folders] = await Promise.all([
       queryAll(taskDb, {
         filter: { or: [
           { property: P.date, date: { equals: date } },
@@ -129,6 +146,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
       logPage(date),
       call('GET', `/databases/${logDb}`),
       openProjects(),
+      listFolders(),
     ]);
     const moods = (logSchema.properties?.[L.mood]?.select?.options || []).map((o) => o.name);
     return {
@@ -137,6 +155,7 @@ function makeDayflow(token, fetchImpl, ids = {}) {
       review: { line: text(log?.properties?.[L.line]?.rich_text), mood: log?.properties?.[L.mood]?.select?.name || null },
       moods,
       projects,
+      folders,
     };
   }
 
@@ -197,7 +216,7 @@ module.exports = async function handler(req, res, deps = {}) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const c = guard(req, deps.env || process.env);
-    const df = makeDayflow(c.token, deps.fetch, { taskDb: c.get('TASK_DB_ID'), logDb: c.get('HABIT_DB_ID'), projectDb: c.get('PROJECT_DB_ID') });
+    const df = makeDayflow(c.token, deps.fetch, { taskDb: c.get('TASK_DB_ID'), logDb: c.get('HABIT_DB_ID'), projectDb: c.get('PROJECT_DB_ID'), folderDb: c.get('FOLDER_DB_ID') });
     if (req.method === 'GET') {
       const url = new URL(req.url, 'http://x');
       return send(res, 200, await df.getDay(url.searchParams.get('date') || ''));
